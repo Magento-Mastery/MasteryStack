@@ -16,4 +16,4 @@ if [[ $f == *.gz ]]; then
 else
   $DC exec -T -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$srv" mysql -uroot --max_allowed_packet=256M "$db" < "$f"
 fi
-echo done
+echo "done"

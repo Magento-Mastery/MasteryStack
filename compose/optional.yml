@@ -1,0 +1,90 @@
+# Optional caching/messaging services. NOT loaded by bin/dev by default.
+# Start explicitly:
+#   docker compose -f docker-compose.yml -f compose/optional.yml --profile redis up -d
+#   docker compose -f docker-compose.yml -f compose/optional.yml --profile rabbitmq up -d
+#   docker compose -f docker-compose.yml -f compose/optional.yml --profile valkey up -d
+
+services:
+  redis:
+    profiles: ["redis"]
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: >
+      redis-server --appendonly yes
+      --maxmemory ${REDIS_MAXMEMORY:-256mb}
+      --maxmemory-policy ${REDIS_MAXMEMORY_POLICY:-allkeys-lru}
+      --requirepass ${REDIS_PASSWORD:-redis}
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis}
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDIS_CPU_LIMIT:-0.50}"
+          memory: ${REDIS_MEM_LIMIT:-384m}
+    networks: [local]
+
+  rabbitmq:
+    profiles: ["rabbitmq"]
+    image: rabbitmq:3-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-mastery}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-mastery}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "${RABBITMQ_CPU_LIMIT:-0.75}"
+          memory: ${RABBITMQ_MEM_LIMIT:-512m}
+    networks: [local]
+
+  valkey:
+    profiles: ["valkey"]
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    command: >
+      valkey-server --appendonly yes
+      --maxmemory ${VALKEY_MAXMEMORY:-256mb}
+      --maxmemory-policy ${VALKEY_MAXMEMORY_POLICY:-allkeys-lru}
+      --requirepass ${VALKEY_PASSWORD:-valkey}
+    ports:
+      - "127.0.0.1:${VALKEY_PORT:-6380}:6379"
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli -a $$VALKEY_PASSWORD ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:-valkey}
+    deploy:
+      resources:
+        limits:
+          cpus: "${VALKEY_CPU_LIMIT:-0.50}"
+          memory: ${VALKEY_MEM_LIMIT:-384m}
+    networks: [local]
+
+volumes:
+  redis_data:
+  rabbitmq_data:
+  valkey_data:

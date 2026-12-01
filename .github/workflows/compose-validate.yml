@@ -1,0 +1,27 @@
+name: Compose validation
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Docker versions
+        run: |
+          docker --version
+          docker compose version
+      - name: Prepare env
+        run: cp .env.example .env
+      - name: Validate core compose
+        run: docker compose -f docker-compose.yml config --quiet
+      - name: Validate search profiles
+        run: docker compose -f docker-compose.yml -f compose/search.yml --profile opensearch --profile elasticsearch config --quiet
+      - name: Validate optional profiles
+        run: docker compose -f docker-compose.yml -f compose/optional.yml --profile redis --profile rabbitmq --profile valkey --profile mailhog --profile node config --quiet
+      - name: Shellcheck scripts
+        run: |
+          sudo apt-get update && sudo apt-get install -y shellcheck
+          shellcheck -S warning masterystack bin/dev scripts/*.sh install.sh start.sh stop.sh

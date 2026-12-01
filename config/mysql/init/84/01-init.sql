@@ -1,0 +1,2 @@
+-- Runs once on first mysql84 initialization (empty volume).
+-- Add CREATE DATABASE / GRANT statements here as needed.

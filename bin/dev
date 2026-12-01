@@ -123,7 +123,7 @@ case "$cmd" in
         # --max_allowed_packet for large Magento dumps; stream, don't buffer
         if [[ $f == *.gz ]]; then gunzip -c "$f" | mysql_exec "$1" mysql -uroot --max_allowed_packet=256M "$2"
         else mysql_exec "$1" mysql -uroot --max_allowed_packet=256M "$2" < "$f"; fi
-        echo done ;;
+        echo "done" ;;
       export)
         [[ $# -eq 2 ]] || die "usage: dev db export <server> <db>"
         out="dump/$2-$(date +%F).sql.gz"

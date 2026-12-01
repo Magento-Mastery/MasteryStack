@@ -1,0 +1,21 @@
+# Local environment — may contain secrets, never commit it
+.env
+
+# Projects and database dumps live here at runtime
+/data/*
+!/data/.gitkeep
+/dump/*
+!/dump/.gitkeep
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Generated per-site nginx vhosts and rendered common config (created by bin/dev)
+/config/nginx/conf.d/*
+!/config/nginx/conf.d/.gitkeep
+
+# Logs and build artifacts
+*.log

@@ -1,0 +1,255 @@
+name: mastery-stack
+
+# Core services: web, PHP-FPM, MySQL and mail catcher.
+# Optional search engines live in compose/search.yml.
+
+x-php: &php
+  restart: unless-stopped
+  networks: [local]
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment:
+    PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT:-2G}
+    PHP_MAX_EXECUTION_TIME: ${PHP_MAX_EXECUTION_TIME:-600}
+    XDEBUG_MODE: ${XDEBUG_MODE:-off}
+    PHP_FPM_PM: ${PHP_FPM_PM:-dynamic}
+    PHP_FPM_MAX_CHILDREN: ${PHP_FPM_MAX_CHILDREN:-10}
+    PHP_FPM_START_SERVERS: ${PHP_FPM_START_SERVERS:-2}
+    PHP_FPM_MIN_SPARE_SERVERS: ${PHP_FPM_MIN_SPARE_SERVERS:-1}
+    PHP_FPM_MAX_SPARE_SERVERS: ${PHP_FPM_MAX_SPARE_SERVERS:-3}
+    PHP_FPM_MAX_REQUESTS: ${PHP_FPM_MAX_REQUESTS:-500}
+    COMPOSER_HOME: /cache/composer
+  volumes:
+    - ./data:/var/www
+    - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
+    - composer_cache:/cache/composer
+  deploy:
+    resources:
+      limits:
+        cpus: "${PHP_CPU_LIMIT:-1.0}"
+        memory: ${PHP_MEM_LIMIT:-1g}
+
+services:
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./data:/var/www:ro
+      - ./config/nginx/conf.d:/etc/nginx/conf.d:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "${NGINX_CPU_LIMIT:-0.50}"
+          memory: ${NGINX_MEM_LIMIT:-256m}
+    networks: [local]
+
+  php82:
+    <<: *php
+    image: mastery-stack/php:8.2
+    build:
+      context: ./config/php
+      args: { PHP_VERSION: "8.2", UID: "${HOST_UID}", GID: "${HOST_GID}" }
+    volumes:
+      - ./data:/var/www
+      - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
+      - ./config/php/8.2/php.ini:/usr/local/etc/php/conf.d/zz-version.ini:ro
+      - composer_cache:/cache/composer
+
+  php83:
+    <<: *php
+    image: mastery-stack/php:8.3
+    build:
+      context: ./config/php
+      args: { PHP_VERSION: "8.3", UID: "${HOST_UID}", GID: "${HOST_GID}" }
+    volumes:
+      - ./data:/var/www
+      - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
+      - ./config/php/8.3/php.ini:/usr/local/etc/php/conf.d/zz-version.ini:ro
+      - composer_cache:/cache/composer
+
+  php84:
+    <<: *php
+    image: mastery-stack/php:8.4
+    build:
+      context: ./config/php
+      args: { PHP_VERSION: "8.4", UID: "${HOST_UID}", GID: "${HOST_GID}" }
+    volumes:
+      - ./data:/var/www
+      - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
+      - ./config/php/8.4/php.ini:/usr/local/etc/php/conf.d/zz-version.ini:ro
+      - composer_cache:/cache/composer
+
+  php85:
+    <<: *php
+    image: mastery-stack/php:8.5
+    build:
+      context: ./config/php
+      args: { PHP_VERSION: "8.5", UID: "${HOST_UID}", GID: "${HOST_GID}" }
+    volumes:
+      - ./data:/var/www
+      - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
+      - ./config/php/8.5/php.ini:/usr/local/etc/php/conf.d/zz-version.ini:ro
+      - composer_cache:/cache/composer
+
+  mysql80:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_ROOT_HOST: "%"
+    command: ["mysqld", "--innodb-buffer-pool-size=${MYSQL_BUFFER_POOL_SIZE:-512M}"]
+    ports:
+      - "127.0.0.1:${MYSQL80_PORT:-3380}:3306"
+    volumes:
+      - mysql80_data:/var/lib/mysql
+      - ./config/mysql/80.cnf:/etc/mysql/conf.d/custom.cnf:ro
+      - ./config/mysql/init/80:/docker-entrypoint-initdb.d:ro
+      - ./dump:/dump
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "${MYSQL_CPU_LIMIT:-1.5}"
+          memory: ${MYSQL_MEM_LIMIT:-1g}
+    networks: [local]
+
+  mysql84:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_ROOT_HOST: "%"
+    command: ["mysqld", "--innodb-buffer-pool-size=${MYSQL_BUFFER_POOL_SIZE:-512M}"]
+    ports:
+      - "127.0.0.1:${MYSQL84_PORT:-3384}:3306"
+    volumes:
+      - mysql84_data:/var/lib/mysql
+      - ./config/mysql/84.cnf:/etc/mysql/conf.d/custom.cnf:ro
+      - ./config/mysql/init/84:/docker-entrypoint-initdb.d:ro
+      - ./dump:/dump
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "${MYSQL_CPU_LIMIT:-1.5}"
+          memory: ${MYSQL_MEM_LIMIT:-1g}
+    networks: [local]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "${MAILPIT_CPU_LIMIT:-0.25}"
+          memory: ${MAILPIT_MEM_LIMIT:-128m}
+    networks: [local]
+
+  mailhog:
+    profiles: ["mailhog"]
+    image: mailhog/mailhog
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILHOG_HTTP_PORT:-8026}:8025"
+      - "127.0.0.1:${MAILHOG_SMTP_PORT:-1026}:1025"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128m
+    networks: [local]
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    restart: unless-stopped
+    depends_on: [mysql80, mysql84]
+    environment:
+      PMA_ARBITRARY: "1"
+      PMA_HOST: mysql80
+      PMA_USER: root
+      PMA_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      UPLOAD_LIMIT: ${PHPMYADMIN_UPLOAD_LIMIT:-512M}
+      MEMORY_LIMIT: ${PHPMYADMIN_MEMORY_LIMIT:-1024M}
+      MAX_EXECUTION_TIME: ${PHPMYADMIN_MAX_EXECUTION_TIME:-600}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "${PHPMYADMIN_CPU_LIMIT:-0.50}"
+          memory: ${PHPMYADMIN_MEM_LIMIT:-512m}
+    networks: [local]
+
+  node:
+    profiles: ["node"]
+    image: node:${NODE_VERSION:-22}-alpine
+    working_dir: /var/www
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    init: true
+    tty: true
+    stdin_open: true
+    environment:
+      npm_config_cache: /cache/npm
+    ports:
+      - "127.0.0.1:${NODE_PORT:-5173}:5173"
+    volumes:
+      - ./data:/var/www
+      - npm_cache:/cache/npm
+      - composer_cache:/cache/composer
+    deploy:
+      resources:
+        limits:
+          cpus: "${NODE_CPU_LIMIT:-2.0}"
+          memory: ${NODE_MEM_LIMIT:-2g}
+    networks: [local]
+
+  portainer:
+    image: portainer/portainer-ce:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORTAINER_PORT:-9443}:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider --no-check-certificate https://localhost:9443/api/system/status || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "${PORTAINER_CPU_LIMIT:-0.50}"
+          memory: ${PORTAINER_MEM_LIMIT:-256m}
+    networks: [local]
+
+networks:
+  local: {}
+
+volumes:
+  mysql80_data:
+  mysql84_data:
+  npm_cache:
+  composer_cache:
+  portainer_data:

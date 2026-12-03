@@ -1,3 +1,5 @@
+![MasteryStack](docs/images/header.jpg)
+
 # MasteryStack
 
 **One stack. All your projects.**

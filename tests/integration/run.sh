@@ -60,9 +60,9 @@ run_smoke() {
   (cd "$ROOT_DIR" && docker compose -f docker-compose.yml config --quiet) && ok smoke.compose.core valid || fail smoke.compose.core invalid
   (cd "$ROOT_DIR" && docker compose -f docker-compose.yml -f compose/search.yml --profile opensearch --profile elasticsearch config --quiet) && ok smoke.compose.search valid || fail smoke.compose.search invalid
   (cd "$ROOT_DIR" && docker compose -f docker-compose.yml -f compose/optional.yml --profile redis --profile rabbitmq --profile valkey --profile mailhog --profile node config --quiet) && ok smoke.compose.optional valid || fail smoke.compose.optional invalid
-  (cd "$ROOT_DIR" && bash -n masterystack bin/dev install.sh start.sh stop.sh scripts/db-backup.sh scripts/db-restore.sh) && ok smoke.bash.syntax ok || fail smoke.bash.syntax failed
+  (cd "$ROOT_DIR" && bash -n masterystack bin/mastery bin/dev install.sh start.sh stop.sh scripts/db-backup.sh scripts/db-restore.sh) && ok smoke.bash.syntax ok || fail smoke.bash.syntax failed
   if check_cmd shellcheck; then
-    (cd "$ROOT_DIR" && shellcheck -S warning masterystack bin/dev scripts/*.sh install.sh start.sh stop.sh) && ok smoke.shellcheck ok || fail smoke.shellcheck failed
+    (cd "$ROOT_DIR" && shellcheck -S warning masterystack bin/mastery bin/dev scripts/*.sh install.sh start.sh stop.sh) && ok smoke.shellcheck ok || fail smoke.shellcheck failed
   else
     skip smoke.shellcheck "shellcheck not installed"
   fi
@@ -130,7 +130,7 @@ http_code() {
 add_site() {
   local domain=$1 type=$2 php=$3 folder=$4
   mkdir -p "$ROOT_DIR/data/$folder"
-  (cd "$ROOT_DIR" && ./bin/dev site add "$domain" "$type" "$php" "$folder" >/tmp/ms-site-add.log 2>&1) || return 1
+  (cd "$ROOT_DIR" && ./bin/mastery site add "$domain" "$type" "$php" "$folder" >/tmp/ms-site-add.log 2>&1) || return 1
   # remove hosts sudo effect not needed in container test; use Host header
   return 0
 }

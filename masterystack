@@ -39,7 +39,7 @@ MasteryStack CLI
   ./masterystack site add <domain> <magento|laravel|symfony|wordpress|custom> [php] [folder]
   ./masterystack help                    show this help
 
-Advanced: ./bin/dev <command>
+Advanced: ./bin/mastery <command>   (legacy simple workflow: ./bin/dev <command>)
 USAGE
 }
 
@@ -77,13 +77,13 @@ cmd_start() {
   need_cmd docker "Install Docker Engine first."
   docker info >/dev/null 2>&1 || die "Docker daemon not reachable. Start Docker."
   ensure_env
-  ./bin/dev up "$@"
+  ./bin/mastery up "$@"
   info "Core services started"
 }
 
 cmd_stop() {
   ensure_env
-  ./bin/dev down "$@"
+  ./bin/mastery down "$@"
   info "Core services stopped"
 }
 
@@ -126,8 +126,8 @@ cmd_profile() {
 cmd_search() {
   local a=${1:-}
   case "$a" in
-    opensearch|elasticsearch|all) ./bin/dev search up "$a" ;;
-    off|down) ./bin/dev search down all ;;
+    opensearch|elasticsearch|all) ./bin/mastery search up "$a" ;;
+    off|down) ./bin/mastery search down all ;;
     *) die "usage: ./masterystack search <opensearch|elasticsearch|all|off>" ;;
   esac
 }
@@ -162,9 +162,9 @@ cmd_site() {
       local domain=$1 type=$2 php=${3:-${DEFAULT_PHP:-8.3}} folder=${4:-${1%%.*}}
       # allow: site add domain type folder (php omitted)
       if [[ ${3:-} != "" && ! ${3:-} =~ ^8\.(2|3|4|5)$ ]]; then folder=$3; php=${DEFAULT_PHP:-8.3}; fi
-      ./bin/dev site add "$domain" "$type" "$php" "$folder"
+      ./bin/mastery site add "$domain" "$type" "$php" "$folder"
       ;;
-    rm) [[ $# -ge 1 ]] || die "usage: ./masterystack site rm <domain>"; ./bin/dev site rm "$1" ;;
+    rm) [[ $# -ge 1 ]] || die "usage: ./masterystack site rm <domain>"; ./bin/mastery site rm "$1" ;;
     *) die "usage: ./masterystack site add|rm ..." ;;
   esac
 }

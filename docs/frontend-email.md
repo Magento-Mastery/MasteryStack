@@ -38,10 +38,10 @@ By default MailHog maps to `MAILHOG_HTTP_PORT=8026`, `MAILHOG_SMTP_PORT=1026` so
 Optional profile `node`, configurable `NODE_VERSION` (default 22).
 
 ```bash
-./bin/dev node shop npm ci
-./bin/dev node shop npm run build
-./bin/dev node shop npm run dev -- --host 0.0.0.0
-./bin/dev node sh shop
+./bin/mastery node shop npm ci
+./bin/mastery node shop npm run build
+./bin/mastery node shop npm run dev -- --host 0.0.0.0
+./bin/mastery node sh shop
 ```
 
 Mounts same `./data:/var/www`, runs as host UID/GID, has `npm_cache` and `composer_cache` volumes. Exposes `NODE_PORT` (default 5173) for Vite/dev servers.
@@ -49,8 +49,8 @@ Mounts same `./data:/var/www`, runs as host UID/GID, has `npm_cache` and `compos
 ### Frontend build examples
 
 - **Vite / Laravel Vite**: in project, `npm run dev -- --host 0.0.0.0 --port 5173`; configure `server.host=true`, `server.hmr.host=<domain>`.
-- **Hyvä (Magento 2)**: run in theme dir, e.g. `./bin/dev node shop/app/design/frontend/Vendor/theme/web/tailwind npm ci && npm run build`.
-- **Laravel Mix**: `./bin/dev node app npm ci && npm run dev` / `npm run production`.
+- **Hyvä (Magento 2)**: run in theme dir, e.g. `./bin/mastery node shop/app/design/frontend/Vendor/theme/web/tailwind npm ci && npm run build`.
+- **Laravel Mix**: `./bin/mastery node app npm ci && npm run dev` / `npm run production`.
 - **Custom**: any npm/yarn/pnpm command via `dev node <folder> <cmd...>`.
 
 ## Cache volumes

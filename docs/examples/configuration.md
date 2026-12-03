@@ -32,8 +32,8 @@ REDIS_PORT=6379
 
 ```bash
 ./masterystack optional node up
-./bin/dev node myapp npm ci
-./bin/dev node myapp npm run build
+./bin/mastery node myapp npm ci
+./bin/mastery node myapp npm run build
 ```
 
 ## Apply performance profile

@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# Mastery Stack helper. Run from anywhere: ./bin/mastery <command>
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+
+# Bootstrap the local environment file on first run. .env is never committed.
+[[ -f .env ]] || cp .env.example .env
+
+# Keep file ownership aligned with the host user
+sed -i "s/^HOST_UID=.*/HOST_UID=$(id -u)/; s/^HOST_GID=.*/HOST_GID=$(id -g)/" .env
+set -a; source .env; set +a
+
+# Render common nginx config from env
+render_nginx_common() {
+  local body=${NGINX_CLIENT_MAX_BODY_SIZE:-256M}
+  local read_to=${NGINX_FASTCGI_READ_TIMEOUT:-600s}
+  local conn_to=${NGINX_FASTCGI_CONNECT_TIMEOUT:-60s}
+  sed -e "s/__NGINX_CLIENT_MAX_BODY_SIZE__/$body/g" \
+      -e "s/__NGINX_FASTCGI_READ_TIMEOUT__/$read_to/g" \
+      -e "s/__NGINX_FASTCGI_CONNECT_TIMEOUT__/$conn_to/g" \
+      config/nginx/templates/00-common.conf.tpl > config/nginx/conf.d/00-common.conf
+}
+render_nginx_common
+
+# Core services. Optional search engines are in compose/search.yml (profiles: opensearch, elasticsearch).
+DC="docker compose -f docker-compose.yml -f compose/search.yml"
+die() { echo "error: $*" >&2; exit 1; }
+
+usage() {
+cat <<USAGE
+Stack
+  dev up [service...]            start core services
+  dev down                       stop core services
+  dev build [service...]         rebuild images
+  dev ps | logs [svc] | restart [svc]
+
+Search (optional, not started by default)
+  dev search up opensearch|elasticsearch|all
+  dev search down opensearch|elasticsearch|all
+
+Frontend / tooling (optional)
+  dev node <folder> <cmd...>     e.g. dev node shop npm ci
+  dev node sh [folder]           shell in node container
+
+Sites (nginx vhost + /etc/hosts entry)
+  dev site add <domain> <magento|laravel|symfony|wordpress|custom> <php 8.2|8.3|8.4|8.5> [folder-in-data]
+  dev site rm  <domain>
+  e.g. dev site add shop.test magento 8.3 shop
+
+Run commands inside a project (as your user)
+  dev exec <php 8.3> <folder> <cmd...>   e.g. dev exec 8.3 shop composer install
+  dev sh   <php 8.3> [folder]            bash shell
+
+Databases (mysql80 | mysql84)
+  dev db create <server> <db>
+  dev db import <server> <db> <file>     file is in dump (.sql or .sql.gz) or a full path
+  dev db export <server> <db>            writes dump/<db>-<date>.sql.gz
+  dev db cli    <server> [db]
+USAGE
+}
+
+phpsvc() { echo "php${1//./}"; }
+mysql_exec() { local srv=$1; shift; $DC exec -T -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$srv" "$@"; }
+
+cmd=${1:-help}; shift || true
+case "$cmd" in
+  up)      render_nginx_common; $DC up -d "$@" ;;
+  down)    $DC down "$@" ;;
+  build)   $DC build "$@" ;;
+  ps|logs|restart) $DC "$cmd" "$@" ;;
+
+  exec)
+    [[ $# -ge 3 ]] || die "usage: dev exec <php> <folder> <cmd...>"
+    v=$1; p=$2; shift 2
+    $DC exec -u dev -w "/var/www/$p" "$(phpsvc "$v")" "$@" ;;
+  sh)
+    [[ $# -ge 1 ]] || die "usage: dev sh <php> [folder]"
+    $DC exec -u dev -w "/var/www/${2:-}" "$(phpsvc "$1")" bash ;;
+
+  site)
+    sub=${1:-}; shift || true
+    case "$sub" in
+      add)
+        [[ $# -ge 3 ]] || die "usage: dev site add <domain> <magento|laravel|symfony|wordpress|custom> <php> [folder]"
+        domain=$1; type=$2; phpv=${3//./}; project=${4:-${1%%.*}}
+        # Automatic local domain convention: bare name becomes <name>.test
+        [[ $domain == *.* ]] || domain="${domain}.test"
+        [[ -f config/nginx/templates/$type.conf.tpl ]] || die "type must be magento|laravel|symfony|wordpress|custom"
+        [[ $phpv =~ ^8[2345]$ ]] || die "php version must be 8.2, 8.3, 8.4, or 8.5"
+        [[ -d data/$project ]] || echo "note: data/$project does not exist yet"
+        read_to=${NGINX_FASTCGI_READ_TIMEOUT:-600s}
+        conn_to=${NGINX_FASTCGI_CONNECT_TIMEOUT:-60s}
+        sed -e "s/__DOMAIN__/$domain/g" \
+            -e "s/__PROJECT__/$project/g" \
+            -e "s/__PHPV__/$phpv/g" \
+            -e "s/__FASTCGI_READ_TIMEOUT__/$read_to/g" \
+            -e "s/__FASTCGI_CONNECT_TIMEOUT__/$conn_to/g" \
+            config/nginx/templates/$type.conf.tpl > "config/nginx/conf.d/$domain.conf"
+        grep -qE "[[:space:]]$domain\$" /etc/hosts || echo "127.0.0.1 $domain" | sudo tee -a /etc/hosts >/dev/null
+        render_nginx_common
+        $DC exec nginx nginx -s reload 2>/dev/null || echo "nginx not running yet: run 'dev up'"
+        echo "http://$domain -> data/$project ($type, php ${3})" ;;
+      rm)
+        [[ $# -ge 1 ]] || die "usage: dev site rm <domain>"
+        domain=$1; [[ $domain == *.* ]] || domain="${domain}.test"
+        rm -f "config/nginx/conf.d/$domain.conf"
+        sudo sed -i "/[[:space:]]$domain\$/d" /etc/hosts
+        $DC exec nginx nginx -s reload 2>/dev/null || true ;;
+      *) die "dev site add|rm" ;;
+    esac ;;
+
+  db)
+    sub=${1:-}; shift || true
+    case "$sub" in
+      create)
+        [[ $# -eq 2 ]] || die "usage: dev db create <server> <db>"
+        mysql_exec "$1" mysql -uroot -e "CREATE DATABASE IF NOT EXISTS \`$2\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci" ;;
+      import)
+        [[ $# -eq 3 ]] || die "usage: dev db import <server> <db> <file>"
+        f=$3; [[ -f $f ]] || f="dump/$3"; [[ -f $f ]] || die "file not found: $3"
+        mysql_exec "$1" mysql -uroot -e "CREATE DATABASE IF NOT EXISTS \`$2\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+        echo "importing $f into $1/$2 ..."
+        # --max_allowed_packet for large Magento dumps; stream, don't buffer
+        if [[ $f == *.gz ]]; then gunzip -c "$f" | mysql_exec "$1" mysql -uroot --max_allowed_packet=256M "$2"
+        else mysql_exec "$1" mysql -uroot --max_allowed_packet=256M "$2" < "$f"; fi
+        echo "done" ;;
+      export)
+        [[ $# -eq 2 ]] || die "usage: dev db export <server> <db>"
+        out="dump/$2-$(date +%F).sql.gz"
+        mysql_exec "$1" mysqldump -uroot --single-transaction --quick --routines --triggers --max_allowed_packet=256M "$2" | gzip > "$out"
+        echo "$out" ;;
+      cli)
+        [[ $# -ge 1 ]] || die "usage: dev db cli <server> [db]"
+        $DC exec -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$1" mysql -uroot ${2:+"$2"} ;;
+      *) die "dev db create|import|export|cli" ;;
+    esac ;;
+
+  search)
+    sub=${1:-}; shift || true
+    case "$sub" in
+      up)
+        case "${1:-}" in
+          opensearch) $DC --profile opensearch up -d opensearch opensearch-dashboards ;;
+          elasticsearch) $DC --profile elasticsearch up -d elasticsearch kibana ;;
+          all) $DC --profile opensearch --profile elasticsearch up -d ;;
+          *) die "usage: dev search up opensearch|elasticsearch|all" ;;
+        esac ;;
+      down)
+        case "${1:-}" in
+          opensearch) $DC --profile opensearch stop opensearch opensearch-dashboards ;;
+          elasticsearch) $DC --profile elasticsearch stop elasticsearch kibana ;;
+          all) $DC --profile opensearch --profile elasticsearch stop opensearch opensearch-dashboards elasticsearch kibana ;;
+          *) die "usage: dev search down opensearch|elasticsearch|all" ;;
+        esac ;;
+      *) die "dev search up|down opensearch|elasticsearch|all" ;;
+    esac ;;
+
+  node)
+    sub=${1:-}; shift || true
+    if [[ $sub == sh ]]; then
+      $DC --profile node run --rm node sh -lc "cd /var/www/${1:-} && exec sh"
+    else
+      [[ $# -ge 1 ]] || die "usage: dev node <folder> <cmd...> | dev node sh [folder]"
+      p=$sub; shift
+      $DC --profile node run --rm node sh -lc "cd /var/www/$p && $*"
+    fi ;;
+
+  help|*) usage ;;
+esac

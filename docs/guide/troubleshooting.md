@@ -13,7 +13,7 @@ Fix: change conflicting port in `.env` (e.g. `HTTP_PORT`, `MYSQL80_PORT`), then 
 ## Permission issues in data/
 
 Symptom: PHP cannot write files.
-Fix: ensure `HOST_UID/HOST_GID` match your user (`id -u`, `id -g`), rebuild PHP image: `./bin/dev build php83`.
+Fix: ensure `HOST_UID/HOST_GID` match your user (`id -u`, `id -g`), rebuild PHP image: `./bin/mastery build php83`.
 
 ## MySQL connection refused
 

@@ -43,17 +43,17 @@ Supported versions: **8.2, 8.3, 8.4, 8.5** (built from `php:<version>-fpm`).
        - ./config/php/8.6/php.ini:/usr/local/etc/php/conf.d/zz-version.ini:ro
    ```
 
-3. **(Optional) Update `bin/dev` help text** if you want it listed explicitly (not required; `phpsvc()` already maps `8.6` → `php86`).
+3. **(Optional) Update `bin/mastery` help text** if you want it listed explicitly (not required; `phpsvc()` already maps `8.6` → `php86`).
 
 4. **Build & run**
    ```bash
-   ./bin/dev build php86
-   ./bin/dev up php86
+   ./bin/mastery build php86
+   ./bin/mastery up php86
    ```
 
 5. **Create a site with it**
    ```bash
-   ./bin/dev site add app.test laravel 8.6 app
+   ./bin/mastery site add app.test laravel 8.6 app
    ```
 
 Notes:

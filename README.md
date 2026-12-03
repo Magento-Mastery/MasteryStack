@@ -75,7 +75,7 @@ cd masterystack
 | Requirement | Notes |
 |-------------|-------|
 | **Docker Engine** with **Compose v2** | `docker compose` (not the legacy `docker-compose`). |
-| **Ubuntu / Linux** | The `bin/dev` script edits `/etc/hosts` with `sudo`. |
+| **Ubuntu / Linux** | The `bin/mastery` script edits `/etc/hosts` with `sudo`. |
 | **`sudo`** | Used only to add/remove `/etc/hosts` entries for site domains. |
 | **`git`** | To clone the repository. |
 | **HTTP port free** | Default `80` (`HTTP_PORT`); stop any host nginx/Apache that binds it, or change `HTTP_PORT`. |
@@ -92,10 +92,10 @@ MySQL and several PHP containers. Start fewer services to reduce memory use.
 ```bash
 git clone <repository-url> mastery-stack
 cd mastery-stack
-./bin/dev up
+./bin/mastery up
 ```
 
-`./bin/dev up` builds the custom images on first run (a few minutes) and then
+`./bin/mastery up` builds the custom images on first run (a few minutes) and then
 starts the stack. On first run it also creates `.env` from `.env.example`.
 
 ### From a release archive
@@ -103,13 +103,13 @@ starts the stack. On first run it also creates `.env` from `.env.example`.
 ```bash
 unzip mastery-stack.zip -d ~
 cd ~/mastery-stack
-./bin/dev up
+./bin/mastery up
 ```
 
 ### Make `dev` available everywhere (optional)
 
 ```bash
-sudo ln -s "$PWD/bin/dev" /usr/local/bin/dev
+sudo ln -s "$PWD/bin/mastery" /usr/local/bin/mastery
 ```
 
 The script always resolves back to its own repository folder, so relative paths
@@ -121,7 +121,8 @@ keep working no matter where you call it from.
 
 ```
 mastery-stack/
-├── bin/dev                     # helper command (up, site, db, exec, ...)
+├── bin/mastery                 # full helper (up, search, node, site, db, ...)
+├── bin/dev                     # legacy simple helper (up, site, db, exec)
 ├── docker-compose.yml          # core services
 ├── compose/
 │   └── search.yml              # optional search engines (search profile)
@@ -138,7 +139,7 @@ mastery-stack/
 └── LICENSE
 ```
 
-`data/` and `dump/` are ignored by Git. `bin/dev` creates `.env` from
+`data/` and `dump/` are ignored by Git. `bin/mastery` creates `.env` from
 `.env.example` on first run.
 
 ---
@@ -153,13 +154,13 @@ Mastery Stack keeps core and optional services in separate Compose files:
 | `compose/search.yml` | `opensearch`, `opensearch-dashboards`, `elasticsearch`, `kibana` | Optional search; independent `opensearch`/`elasticsearch` profiles. |
 | `compose/optional.yml` | `redis`, `rabbitmq`, `valkey` | Optional caching/messaging; **not started automatically**. |
 
-`bin/dev up` starts core only. Search engines are optional and independent:
+`bin/mastery up` starts core only. Search engines are optional and independent:
 
 ```bash
-./bin/dev search up opensearch      # OpenSearch + Dashboards
-./bin/dev search up elasticsearch   # Elasticsearch + Kibana
-./bin/dev search up all             # both
-./bin/dev search down opensearch|elasticsearch|all
+./bin/mastery search up opensearch      # OpenSearch + Dashboards
+./bin/mastery search up elasticsearch   # Elasticsearch + Kibana
+./bin/mastery search up all             # both
+./bin/mastery search down opensearch|elasticsearch|all
 ```
 
 Optional caching/messaging in `compose/optional.yml` are also **never started by `dev up`**:
@@ -236,7 +237,8 @@ cd ~/mastery-stack
 #    http://api.test
 ```
 
-`./bin/dev` remains available for advanced/low-level commands.
+`./bin/mastery` remains available for advanced/low-level commands; `./bin/dev`
+keeps the legacy simple workflow.
 
 The PHP-FPM workers run as **your host user** (UID/GID auto-detected), so files
 created under `data/` stay owned by you — no `sudo` needed after setup.
@@ -298,12 +300,12 @@ based on a template in `config/nginx/templates/`:
 `dev site add` substitutes domain/project/PHP/timeouts, adds `127.0.0.1 <domain>` to `/etc/hosts`, and reloads nginx. Bare domains get `.test` automatically.
 
 ```bash
-./bin/dev site add shop.test magento 8.3 shop
-./bin/dev site add api.test  laravel 8.4 api
-./bin/dev site add app.test  symfony 8.4 app
-./bin/dev site add blog.test wordpress 8.3 blog
-./bin/dev site add legacy    custom 8.2 legacy
-./bin/dev site rm  shop.test
+./bin/mastery site add shop.test magento 8.3 shop
+./bin/mastery site add api.test  laravel 8.4 api
+./bin/mastery site add app.test  symfony 8.4 app
+./bin/mastery site add blog.test wordpress 8.3 blog
+./bin/mastery site add legacy    custom 8.2 legacy
+./bin/mastery site rm  shop.test
 ```
 
 Use any hostname you like (`.test`, `.localhost`, etc.). Project source lives in
@@ -328,10 +330,10 @@ Use any hostname you like (`.test`, `.localhost`, etc.). Project source lives in
 ### Commands
 
 ```bash
-./bin/dev db create mysql80 shop
-./bin/dev db import mysql80 shop shop.sql.gz    # streams .sql/.sql.gz, --max_allowed_packet=256M
-./bin/dev db export mysql84 api                 # dump/api-<date>.sql.gz
-./bin/dev db cli    mysql80 shop
+./bin/mastery db create mysql80 shop
+./bin/mastery db import mysql80 shop shop.sql.gz    # streams .sql/.sql.gz, --max_allowed_packet=256M
+./bin/mastery db export mysql84 api                 # dump/api-<date>.sql.gz
+./bin/mastery db cli    mysql80 shop
 ```
 
 Standalone scripts (same behavior, useful in CI/cron):
@@ -361,9 +363,9 @@ Independent optional profiles in `compose/search.yml`. Both are single-node, loc
 
 Start either or both:
 ```bash
-./bin/dev search up opensearch
-./bin/dev search up elasticsearch
-./bin/dev search up all
+./bin/mastery search up opensearch
+./bin/mastery search up elasticsearch
+./bin/mastery search up all
 ```
 
 ### Magento 2 search configuration
@@ -479,7 +481,7 @@ other than the default.
 
 ## Environment variables & secrets
 
-- Runtime configuration is read from `.env`, which `bin/dev` creates from the
+- Runtime configuration is read from `.env`, which `bin/mastery` creates from the
   committed `.env.example`.
 - **`.env` is git-ignored and must never be committed.** It may hold passwords.
 - `data/` and `dump/` are also git-ignored; never commit project files, database
@@ -491,23 +493,23 @@ other than the default.
 
 ## Updating
 
-`bin/dev` and the Compose files are updated by pulling the repository. To update
+`bin/mastery` and the Compose files are updated by pulling the repository. To update
 images and versions:
 
 ```bash
 # Rebuild all custom images against the latest base layers
-./bin/dev build --pull
-./bin/dev up
+./bin/mastery build --pull
+./bin/mastery up
 
 # Update one service
-./bin/dev build --pull php83
+./bin/mastery build --pull php83
 ```
 
 ### Bump a version
 
 1. Edit `.env` (for example `ES_VERSION` or `OS_VERSION`).
-2. Rebuild that image: `./bin/dev build elasticsearch` / `./bin/dev build opensearch`.
-3. Start it: `./bin/dev up elasticsearch` / `./bin/dev up opensearch`.
+2. Rebuild that image: `./bin/mastery build elasticsearch` / `./bin/mastery build opensearch`.
+3. Start it: `./bin/mastery up elasticsearch` / `./bin/mastery up opensearch`.
 
 Elasticsearch/OpenSearch cannot reuse a data volume across incompatible major
 versions. When switching majors, remove the old volume first (this deletes the
@@ -531,9 +533,9 @@ docker volume rm mastery-stack_es_data      # or mastery-stack_os_data
 | Site returns `404` | The domain has no vhost yet — run `dev site add ...` (or check the spelling matches `/etc/hosts`). |
 | `dev site add` fails on `/etc/hosts` | It needs `sudo`; it also assumes Linux. |
 | PHP 8.5 image fails to build | An extension isn't available yet — remove it from `config/php/Dockerfile` and `dev build php85`. |
-| Permission denied writing in `data/` | Run `./bin/dev up` once so UID/GID in `.env` match your user, then rebuild PHP images. |
+| Permission denied writing in `data/` | Run `./bin/mastery up` once so UID/GID in `.env` match your user, then rebuild PHP images. |
 | Low memory | Start only one search engine, or fewer PHP versions/services. |
-| Need a clean slate | `./bin/dev down` stops containers; `docker compose down -v` also **deletes database/search data**. |
+| Need a clean slate | `./bin/mastery down` stops containers; `docker compose down -v` also **deletes database/search data**. |
 
 ---
 

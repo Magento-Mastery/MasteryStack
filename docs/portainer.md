@@ -8,7 +8,7 @@ Portainer CE is included in core `docker-compose.yml`.
 
 ## Initial administrator setup
 
-1. Start stack: `./bin/dev up` (or `docker compose up -d portainer`).
+1. Start stack: `./bin/mastery up` (or `docker compose up -d portainer`).
 2. Open `https://localhost:9443` within a few minutes of first start.
 3. Create the initial admin user/password when prompted. Portainer enforces admin creation on first boot; if you wait too long, restart Portainer: `docker compose restart portainer`.
 4. Select the **local** Docker environment (unix socket). It should auto-detect `/var/run/docker.sock`.

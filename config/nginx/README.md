@@ -2,9 +2,9 @@
 
 ## Layout
 
-- `templates/00-common.conf.tpl` — shared defaults rendered to `conf.d/00-common.conf` by `bin/dev`.
+- `templates/00-common.conf.tpl` — shared defaults rendered to `conf.d/00-common.conf` by `bin/mastery`.
 - `templates/*.conf.tpl` — per-site vhost templates (Magento/Laravel/Symfony/WordPress/Custom).
-- `conf.d/` — generated output (gitignored except `.gitkeep`); `bin/dev` writes files here.
+- `conf.d/` — generated output (gitignored except `.gitkeep`); `bin/mastery` writes files here.
 
 ## Features
 
@@ -28,16 +28,16 @@
 ## Add a site
 
 ```bash
-./bin/dev site add shop.test magento 8.3 shop
-./bin/dev site add api.test laravel 8.4 api
-./bin/dev site add app.test symfony 8.4 app
-./bin/dev site add blog.test wordpress 8.3 blog
-./bin/dev site add legacy custom 8.2 legacy
-./bin/dev site rm shop.test
+./bin/mastery site add shop.test magento 8.3 shop
+./bin/mastery site add api.test laravel 8.4 api
+./bin/mastery site add app.test symfony 8.4 app
+./bin/mastery site add blog.test wordpress 8.3 blog
+./bin/mastery site add legacy custom 8.2 legacy
+./bin/mastery site rm shop.test
 ```
 
 ## Add a new framework template
 
 1. Create `config/nginx/templates/<type>.conf.tpl`.
 2. Use placeholders: `__DOMAIN__`, `__PROJECT__`, `__PHPV__`, `__FASTCGI_READ_TIMEOUT__`, `__FASTCGI_CONNECT_TIMEOUT__`.
-3. Add the type to `bin/dev` site-add validation/help if you want it exposed.
+3. Add the type to `bin/mastery` site-add validation/help if you want it exposed.

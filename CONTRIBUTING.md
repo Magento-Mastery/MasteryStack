@@ -5,7 +5,7 @@ Thanks for your interest in improving Mastery Stack.
 ## Getting started
 
 1. Fork and clone the repository.
-2. Run `./bin/dev up` — the first run builds the images and creates `.env` from
+2. Run `./bin/mastery up` — the first run builds the images and creates `.env` from
    `.env.example`.
 3. Make your changes on a topic branch.
 
@@ -21,7 +21,7 @@ Thanks for your interest in improving Mastery Stack.
 - Validate Compose changes before opening a pull request:
 
   ```bash
-  ./bin/dev build --dry-run 2>/dev/null || true
+  ./bin/mastery build --dry-run 2>/dev/null || true
   docker compose -f docker-compose.yml -f compose/search.yml --profile search config --quiet
   ```
 

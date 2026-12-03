@@ -13,7 +13,7 @@
 .DS_Store
 Thumbs.db
 
-# Generated per-site nginx vhosts and rendered common config (created by bin/dev)
+# Generated per-site nginx vhosts and rendered common config (created by bin/mastery)
 /config/nginx/conf.d/*
 !/config/nginx/conf.d/.gitkeep
 

@@ -1,4 +1,4 @@
-# Optional caching/messaging services. NOT loaded by bin/dev by default.
+# Optional caching/messaging services. NOT loaded by bin/mastery by default.
 # Start explicitly:
 #   docker compose -f docker-compose.yml -f compose/optional.yml --profile redis up -d
 #   docker compose -f docker-compose.yml -f compose/optional.yml --profile rabbitmq up -d

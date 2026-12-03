@@ -1,10 +1,6 @@
-<p align="center">
-  <img src="docs/images/header.jpg" alt="MasteryStack — One stack. All your projects." width="100%">
-</p>
-
-<h1 align="center">MasteryStack</h1>
-
-<p align="center"><strong>One stack. All your projects.</strong></p>
+<h1 align="center">
+  <img src="docs/images/header.png" alt="MasteryStack — One stack. All your projects." width="100%">
+</h1>
 
 <p align="center">
   A modular Docker Compose development environment for Magento 2, Laravel, Symfony, WordPress, custom PHP, and modern frontend work.<br>
@@ -12,10 +8,10 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green.svg"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-047857.svg"></a>
   <a href="https://docs.docker.com/compose/"><img alt="Docker Compose v2" src="https://img.shields.io/badge/Docker%20Compose-v2-2496ED?logo=docker&logoColor=white"></a>
   <a href="https://www.php.net/"><img alt="PHP 8.2–8.5" src="https://img.shields.io/badge/PHP-8.2%20%7C%208.3%20%7C%208.4%20%7C%208.5-777BB4?logo=php&logoColor=white"></a>
-  <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg"></a>
+  <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-047857.svg"></a>
 </p>
 
 <p align="center">

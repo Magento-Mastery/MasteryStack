@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 set -a; source .env; set +a
-DC="docker compose --profile search -f docker-compose.yml -f compose/search.yml"
+DC="docker compose -f docker-compose.yml"
 usage() { echo "usage: $0 <mysql80|mysql84> <db> <file.sql|file.sql.gz>"; exit 1; }
 [[ $# -eq 3 ]] || usage
 srv=$1 db=$2 f=$3

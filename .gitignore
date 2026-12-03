@@ -19,3 +19,6 @@ Thumbs.db
 
 # Logs and build artifacts
 *.log
+
+# Integration test reports
+tests/integration/reports/

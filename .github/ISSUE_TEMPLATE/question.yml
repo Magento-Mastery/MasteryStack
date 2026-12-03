@@ -1,0 +1,30 @@
+name: Question
+description: Ask for help with setup or usage
+title: "[Question]: "
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What are you trying to do? Include commands and redacted output if useful.
+  - type: input
+    id: environment
+    attributes:
+      label: OS and Docker versions
+      placeholder: Ubuntu 24.04, Docker 27.x, Compose v2.x
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I checked the README and troubleshooting guide.
+          required: true
+        - label: I removed secrets and private data from this question.
+          required: true

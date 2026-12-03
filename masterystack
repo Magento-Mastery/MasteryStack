@@ -13,6 +13,7 @@ need_cmd() { command -v "$1" >/dev/null 2>&1 || die "Missing required command: $
 ensure_env() {
   [[ -f .env ]] || { cp .env.example .env; info "Created .env from .env.example"; }
   sed -i "s/^HOST_UID=.*/HOST_UID=$(id -u)/; s/^HOST_GID=.*/HOST_GID=$(id -g)/" .env
+  chmod 600 .env
   set -a; source .env; set +a
 }
 
@@ -146,6 +147,7 @@ cmd_optional() {
 }
 
 cmd_db() {
+  ensure_env
   local sub=${1:-}; shift || true
   case "$sub" in
     backup) [[ $# -ge 2 ]] || die "usage: ./masterystack db backup <mysql80|mysql84> <db> [out.sql.gz]"; ./scripts/db-backup.sh "$@" ;;

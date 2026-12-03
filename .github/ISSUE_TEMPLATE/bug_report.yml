@@ -1,34 +1,71 @@
 name: Bug report
-description: Report a problem with MasteryStack
+description: Report a reproducible problem with MasteryStack
+title: "[Bug]: "
 labels: ["bug"]
 body:
-  - type: textarea
-    id: description
+  - type: markdown
     attributes:
-      label: Description
-      description: What happened?
+      value: |
+        Thanks for reporting a problem. Please remove secrets, `.env` values, private hostnames, and customer data before posting.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What went wrong?
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
       label: Steps to reproduce
-      value: |
-        1.
-        2.
-        3.
+      description: Include the exact commands you ran.
+      placeholder: |
+        1. ./masterystack start
+        2. ./masterystack site add ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
     validations:
       required: true
   - type: input
-    id: os
+    id: version
     attributes:
-      label: OS / Docker version
+      label: MasteryStack version or commit
+      placeholder: v1.0.0, main@abcdef0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS and Docker versions
+      description: Output of `docker --version`, `docker compose version`, and your OS version.
       placeholder: Ubuntu 24.04, Docker 27.x, Compose v2.x
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: Logs / output
-      description: Redact secrets before posting.
+      label: Relevant logs or output
+      description: Run with `./masterystack logs <service>` or paste the failing command output. Redact secrets.
       render: shell
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and pull requests.
+          required: true
+        - label: I can reproduce this on the latest `main` or latest release.
+          required: true
+        - label: I removed secrets, credentials, and private data from this report.
+          required: true

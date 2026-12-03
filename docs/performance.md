@@ -1,50 +1,86 @@
-# Workstation performance tuning (32 GB RAM / Intel i7 target)
+# Workstation performance tuning
+
+MasteryStack is designed for a developer workstation. The defaults are conservative, and every major limit is configurable through `.env`.
 
 ## Principles
 
-- **Optional services stay stopped unless requested**: search/redis/rabbitmq/valkey/mailhog/node are profile-gated; `masterystack start` starts core only.
-- **Avoid multiple search engines**: run `opensearch` OR `elasticsearch`, not both, unless explicitly testing migration.
-- **Measure, don't assume**: use `docker stats --no-stream` and `./masterystack status`.
+- **Keep optional services stopped** unless the project needs them. Search, Redis, RabbitMQ, Valkey, MailHog, and Node are profile-gated.
+- **Run one search engine** (OpenSearch *or* Elasticsearch) unless you are explicitly testing a migration.
+- **Measure before changing limits:** `docker stats --no-stream` and `./masterystack status`.
 
 ## Resource limits
 
-All services have `deploy.resources.limits` (CPU/memory) configurable via `.env`. For non-Swarm `docker compose`, use `docker compose --compatibility ...` or Docker Desktop resource constraints as needed; limits are still documented in compose.
+All services define `deploy.resources.limits` for CPU and memory. Docker Compose v2 applies these limits directly; no `--compatibility` flag is required.
+
+Keep PHP's `memory_limit` at or below the container memory limit:
+
+```dotenv
+PHP_MEMORY_LIMIT=2G
+PHP_MEM_LIMIT=2g
+```
+
+The same rule applies to phpMyAdmin:
+
+```dotenv
+PHPMYADMIN_MEMORY_LIMIT=512M
+PHPMYADMIN_MEM_LIMIT=512m
+```
 
 ## Recommended profiles
 
-Apply with `./masterystack profile <name>` then restart affected services.
+Apply a profile, then restart the affected services:
 
-| Profile | Use case | PHP-FPM | MySQL buffer pool | ES/OS heap | Approx. core idle RAM |
-|---|---|---:|---:|---:|---:|
-| `lightweight` | small Laravel/WordPress, battery/low load | ondemand, max 5, 1G | 256M | 512m | lowest |
-| `balanced` | daily 32GB i7 dev, Magento/Laravel | dynamic, max 10, 2G | 512M | 1g | moderate |
-| `high-performance` | heavy Magento indexing/builds | dynamic, max 20, 4G | 2G | 2g | higher |
+```bash
+./masterystack profile lightweight
+./masterystack restart
+```
 
-Files: `.env.profiles/*.env`.
+| Profile | Use case | PHP-FPM | MySQL buffer pool | Search heap |
+|---|---|---|---|---|
+| `lightweight` | Small Laravel/WordPress projects, battery or low-load work | ondemand, max 5, 768M | 256M | 512m |
+| `balanced` | Daily development on a 32 GB workstation | dynamic, max 10, 2G | 512M | 1g |
+| `high-performance` | Heavy Magento builds and indexing | dynamic, max 20, 4G | 2G | 2g |
+
+Profiles live in `.env.profiles/*.env`. The `restart` command covers core services; after changing search limits, restart search explicitly:
+
+```bash
+./masterystack search off
+./masterystack search opensearch
+```
 
 ## PHP-FPM tuning
 
-Configured via env -> `docker-entrypoint.sh` generates `zz-pool.conf`: `PHP_FPM_PM`, `PHP_FPM_MAX_CHILDREN`, start/min/max spare, `PHP_FPM_MAX_REQUESTS`. Xdebug defaults to `off`; enable per-request only.
+`docker-entrypoint.sh` generates `zz-pool.conf` from these variables:
 
-## MySQL/JVM
+| Variable | Purpose |
+|---|---|
+| `PHP_FPM_PM` | Process manager (`dynamic`, `ondemand`, `static`) |
+| `PHP_FPM_MAX_CHILDREN` | Maximum workers |
+| `PHP_FPM_START_SERVERS` | Workers at startup |
+| `PHP_FPM_MIN_SPARE_SERVERS` | Minimum idle workers |
+| `PHP_FPM_MAX_SPARE_SERVERS` | Maximum idle workers |
+| `PHP_FPM_MAX_REQUESTS` | Requests before worker recycling |
 
-- MySQL: `MYSQL_BUFFER_POOL_SIZE` passed as `--innodb-buffer-pool-size`; keep below container memory limit.
-- ES/OS: `ES_JAVA_HEAP`/`OS_JAVA_HEAP`; set Xms=Xmx; keep heap < container memory limit.
+Xdebug defaults to `off`; enable it per request with `XDEBUG_TRIGGER=1`.
 
-## Build/cache efficiency
+## MySQL and JVM
 
-- Shared PHP Dockerfile with version arg; layer order keeps apt/extensions stable.
-- Named volumes: `mysql*_data`, `es_data`, `os_data`, `redis_data`, `rabbitmq_data`, `valkey_data`, `npm_cache`, `composer_cache`, `portainer_data`.
-- Use `./masterystack build --pull` intentionally; avoid rebuilding all PHP images when only one changed.
+- **MySQL:** `MYSQL_BUFFER_POOL_SIZE` is passed to `--innodb-buffer-pool-size`. Keep it below the MySQL container limit.
+- **Search:** `ES_JAVA_HEAP` and `OS_JAVA_HEAP` set `-Xms`/`-Xmx`. Keep the heap below the container limit and leave headroom for the JVM and filesystem cache.
 
-## Avoid unnecessary background processes
+## Build and cache efficiency
 
-- Xdebug off by default.
-- Optional dashboards/search/messaging/node are not auto-started.
-- Prefer one active search engine. Stop unused PHP versions if not needed: `docker compose stop php82 php85`.
+- One shared PHP Dockerfile keeps the build cache stable across versions.
+- Named volumes cache Composer and npm downloads: `composer_cache`, `npm_cache`.
+- Use `./bin/mastery build --pull` deliberately; rebuilding all PHP images is expensive.
+- Stop PHP versions you are not using:
 
-## Measured baseline (this workstation, observed)
+  ```bash
+  docker compose stop php82 php85
+  ```
 
-`docker stats --no-stream` snapshot with core+search+mailhog running (before optimization):
-- opensearch ~890MiB, mysql80 ~686MiB, elasticsearch ~464MiB, php84 ~623MiB, php83 ~179MiB, php82 ~85MiB, others small. Total depends on active services and workload.
-- After applying limits/profile, re-measure: `docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}'`.
+## Measuring
+
+```bash
+docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}'
+```

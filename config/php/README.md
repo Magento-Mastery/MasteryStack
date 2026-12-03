@@ -4,7 +4,7 @@ Supported versions: **8.2, 8.3, 8.4, 8.5** (built from `php:<version>-fpm`).
 
 ## Files
 
-- `Dockerfile` — shared build (Composer 2, Node/npm, msmtp→MailHog, extensions, Xdebug, user mapping).
+- `Dockerfile` — shared build (Composer 2, Node/npm, msmtp→Mailpit, extensions, Xdebug, user mapping).
 - `php.ini` — shared defaults (mounted to all PHP services as `zz-custom.ini`).
 - `<version>/php.ini` — per-version overrides (mounted as `zz-version.ini`, loaded after shared).
 - `docker-entrypoint.sh` — writes `zz-env.ini` from env vars, then runs `php-fpm`.

@@ -34,7 +34,7 @@ services:
     image: nginx:stable-alpine
     restart: unless-stopped
     ports:
-      - "${HTTP_PORT:-80}:80"
+      - "127.0.0.1:${HTTP_PORT:-80}:80"
     volumes:
       - ./data:/var/www:ro
       - ./config/nginx/conf.d:/etc/nginx/conf.d:ro
@@ -181,6 +181,8 @@ services:
     image: phpmyadmin:latest
     restart: unless-stopped
     depends_on: [mysql80, mysql84]
+    ports:
+      - "127.0.0.1:${PHPMYADMIN_PORT:-8080}:80"
     environment:
       PMA_ARBITRARY: "1"
       PMA_HOST: mysql80
@@ -232,11 +234,6 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - portainer_data:/data
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider --no-check-certificate https://localhost:9443/api/system/status || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
     deploy:
       resources:
         limits:

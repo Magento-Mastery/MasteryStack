@@ -9,6 +9,7 @@ cd "$(dirname "$(readlink -f "$0")")/.."
 
 # Keep file ownership aligned with the host user
 sed -i "s/^HOST_UID=.*/HOST_UID=$(id -u)/; s/^HOST_GID=.*/HOST_GID=$(id -g)/" .env
+chmod 600 .env
 set -a; source .env; set +a
 
 DC="docker compose"
@@ -91,7 +92,7 @@ case "$cmd" in
         echo "importing $f into $1/$2 ..."
         if [[ $f == *.gz ]]; then gunzip -c "$f" | mysql_exec "$1" mysql -uroot "$2"
         else mysql_exec "$1" mysql -uroot "$2" < "$f"; fi
-        echo done ;;
+        echo "done" ;;
       export)
         [[ $# -eq 2 ]] || die "usage: dev db export <server> <db>"
         out="dump/$2-$(date +%F).sql.gz"

@@ -7,5 +7,7 @@
 - [ ] Screenshots replaced
 - [ ] CHANGELOG updated
 - [ ] License/org/branding correct
+- [ ] ShellCheck and Compose validation pass
+- [ ] PHP 8.2-8.5 and search images build
 - [ ] CI green on GitHub Actions
 - [ ] Portainer/socket security note reviewed

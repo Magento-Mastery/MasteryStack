@@ -1,7 +1,8 @@
 # Documentation images
 
+- `header.jpg` — README header and project banner
 - `portainer-dashboard.png` — Portainer containers/stacks view
 - `opensearch-dashboards.png` — OpenSearch Dashboards home/status
 - `kibana.png` — Kibana home/status
 
-Use demo/local data only, and redact hostnames/secrets before adding new images.
+Use demo/local data only. Redact hostnames, credentials, tokens, and private paths before adding or replacing images.

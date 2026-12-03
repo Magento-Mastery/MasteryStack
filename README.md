@@ -1,24 +1,45 @@
-![MasteryStack](docs/images/header.jpg)
+<p align="center">
+  <img src="docs/images/header.jpg" alt="MasteryStack — One stack. All your projects." width="100%">
+</p>
 
-# MasteryStack
+<h1 align="center">MasteryStack</h1>
 
-**One stack. All your projects.**
+<p align="center"><strong>One stack. All your projects.</strong></p>
 
-A modular Docker-based local development environment for modern PHP and web developers, by **Magento Mastery**.
+<p align="center">
+  A modular Docker Compose development environment for Magento 2, Laravel, Symfony, WordPress, custom PHP, and modern frontend work.<br>
+  Built by <a href="https://github.com/Magento-Mastery">Magento Mastery</a>.
+</p>
 
-MasteryStack provides a configurable local stack for Magento 2, Laravel, Symfony, WordPress, and custom PHP apps: multiple PHP-FPM versions, Nginx vhosts, MySQL, search engines, caching/messaging, Mailpit, Node tooling, and Portainer.
+<p align="center">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green.svg"></a>
+  <a href="https://docs.docker.com/compose/"><img alt="Docker Compose v2" src="https://img.shields.io/badge/Docker%20Compose-v2-2496ED?logo=docker&logoColor=white"></a>
+  <a href="https://www.php.net/"><img alt="PHP 8.2–8.5" src="https://img.shields.io/badge/PHP-8.2%20%7C%208.3%20%7C%208.4%20%7C%208.5-777BB4?logo=php&logoColor=white"></a>
+  <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg"></a>
+</p>
 
-## Documentation
+<p align="center">
+  <a href="#why-masterystack">Why MasteryStack</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#service-urls">Services</a> ·
+  <a href="#php-version-management">PHP versions</a> ·
+  <a href="#magento-2-compatibility">Magento</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="#contributing">Contributing</a>
+</p>
 
-- [Installation (Ubuntu)](docs/guide/installation-ubuntu.md)
-- [Architecture overview](docs/architecture/overview.md)
-- [Service reference](docs/reference/services.md)
-- [Configuration examples](docs/examples/configuration.md)
-- [Troubleshooting](docs/guide/troubleshooting.md)
-- [Performance tuning](docs/performance.md)
-- [Optional services](docs/optional-services.md)
-- [Frontend/email](docs/frontend-email.md)
-- [Portainer](docs/portainer.md)
+> **Local development only.** MasteryStack is tuned for developer workstations. It disables service security for convenience, exposes a Docker-socket admin UI, and is not a production deployment template. See [SECURITY.md](SECURITY.md).
+
+## Why MasteryStack
+
+Stop rebuilding the same local PHP stack for every project. MasteryStack gives you one isolated Docker environment with the services Magento, Laravel, Symfony, WordPress, and custom PHP projects actually need — plus the tooling around them.
+
+- **One stack, many projects.** Every site gets its own Nginx vhost, document root, and PHP-FPM upstream.
+- **Multiple PHP versions at once.** Run PHP 8.2, 8.3, 8.4, and 8.5 side by side and choose per site.
+- **Magento-ready.** Magento 2 Nginx rules, MySQL 8.0/8.4, OpenSearch and Elasticsearch images with ICU/phonetic plugins, Redis/Valkey, RabbitMQ, and Xdebug.
+- **Developer ownership.** PHP-FPM runs as your host UID/GID, so files in `data/` stay yours.
+- **Fast to reset, safe to share.** Projects live in `data/`, databases and search indexes live in named volumes, and secrets live in a gitignored `.env`.
+- **Optional by default.** Search, Redis, RabbitMQ, Valkey, MailHog, and Node tooling stay stopped until you ask for them.
 
 ## Screenshots
 
@@ -26,522 +47,370 @@ MasteryStack provides a configurable local stack for Magento 2, Laravel, Symfony
 |---|---|---|
 | ![Portainer](docs/images/portainer-dashboard.png) | ![OpenSearch Dashboards](docs/images/opensearch-dashboards.png) | ![Kibana](docs/images/kibana.png) |
 
-## Requirements
+See the [five-minute demo](docs/demo.md) for a guided walkthrough.
 
-- Docker Engine + Docker Compose v2
-- Ubuntu/Linux (for `dev site` `/etc/hosts` automation)
-- `sudo` for `/etc/hosts` edits
-- Git
+## Supported technologies
 
-## Quick install
+| Platform | Recommended PHP | Database | Search | Notes |
+|---|---|---|---|---|
+| **Magento Open Source 2.4.8** | 8.3 / 8.4 | MySQL 8.4 | OpenSearch 2.19 | Primary Magento target in this stack |
+| Magento Open Source 2.4.7 | 8.2 / 8.3 | MySQL 8.0 | Elasticsearch 8.x or OpenSearch 2.x | Use `mysql80` |
+| Magento Open Source 2.4.9 | 8.5 | MySQL 8.4 | OpenSearch 3.x | Set `OS_VERSION` to a 3.x release and rebuild |
+| Laravel 10–12 | 8.2–8.5 | MySQL 8.0 / 8.4 | Optional | Redis, queues, Mailpit included |
+| Symfony 6.4 / 7.x | 8.2–8.5 | MySQL 8.0 / 8.4 | Optional | Use the Symfony vhost template |
+| WordPress 6.x | 8.2 / 8.3 | MySQL 8.0 / 8.4 | — | Uploads protected by the Nginx template |
+| Custom PHP | 8.2–8.5 | MySQL 8.0 / 8.4 | Optional | Generic front-controller template |
+| Node.js tooling | Node 22 | — | — | Vite, npm, and frontend builds |
 
-```bash
-git clone https://github.com/magento-mastery/masterystack.git
-cd masterystack
-./masterystack install
-./masterystack start
+Magento 2.4.6 requires PHP 8.1, which is not included. Use a supported PHP version and confirm the exact matrix against Adobe's requirements for your Magento release.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser[Browser] --> Nginx[Nginx :80]
+  Nginx --> PHP[PHP-FPM 8.2 / 8.3 / 8.4 / 8.5]
+  Nginx --> Data[(data/ projects)]
+  PHP --> Data
+  PHP --> MySQL[(MySQL 8.0 / 8.4)]
+  PHP --> Mailpit[Mailpit SMTP / UI]
+  PHP --> Cache[Redis / Valkey]
+  PHP --> Queue[RabbitMQ]
+  PHP --> Search[OpenSearch / Elasticsearch]
+  Node[Node tooling] --> Data
+  Portainer[Portainer] --> Docker[Docker socket]
 ```
 
-## Common commands
+**Request flow:** browser → Nginx vhost (`config/nginx/conf.d/<domain>.conf`) → PHP-FPM service (`php82`–`php85`) → project in `/var/www/<project>`.
 
-```bash
-./masterystack status
-./masterystack logs nginx
-./masterystack validate
-./masterystack php 8.4
-./masterystack site add shop.test magento 8.3 shop
-./masterystack search opensearch
-./masterystack optional redis up
-./masterystack db backup mysql80 shop
-```
-
-## Security & secrets
-
-- `.env` is gitignored; never commit it.
-- Use `.env.example` for documented non-secret defaults.
-- Portainer mounts Docker socket (admin-equivalent). Keep localhost-only. See [SECURITY.md](SECURITY.md).
-
-## Contributing / License
-
-- [CONTRIBUTING.md](CONTRIBUTING.md)
-- [SECURITY.md](SECURITY.md)
-- [CHANGELOG.md](CHANGELOG.md)
-- [MIT License](LICENSE)
-
----
+**Service discovery:** containers talk over the `local` Docker network by service name (`mysql80`, `mysql84`, `redis`, `mailpit`, `opensearch`, `elasticsearch`). See [Architecture overview](docs/architecture/overview.md) for the full component map.
 
 ## Requirements
 
-| Requirement | Notes |
-|-------------|-------|
-| **Docker Engine** with **Compose v2** | `docker compose` (not the legacy `docker-compose`). |
-| **Ubuntu / Linux** | The `bin/mastery` script edits `/etc/hosts` with `sudo`. |
-| **`sudo`** | Used only to add/remove `/etc/hosts` entries for site domains. |
-| **`git`** | To clone the repository. |
-| **HTTP port free** | Default `80` (`HTTP_PORT`); stop any host nginx/Apache that binds it, or change `HTTP_PORT`. |
-
-At least ~4 GB of free RAM is recommended if you run a search engine alongside
-MySQL and several PHP containers. Start fewer services to reduce memory use.
-
----
-
-## Install on Ubuntu
-
-### From a Git checkout (recommended)
-
-```bash
-git clone <repository-url> mastery-stack
-cd mastery-stack
-./bin/mastery up
-```
-
-`./bin/mastery up` builds the custom images on first run (a few minutes) and then
-starts the stack. On first run it also creates `.env` from `.env.example`.
-
-### From a release archive
-
-```bash
-unzip mastery-stack.zip -d ~
-cd ~/mastery-stack
-./bin/mastery up
-```
-
-### Make `dev` available everywhere (optional)
-
-```bash
-sudo ln -s "$PWD/bin/mastery" /usr/local/bin/mastery
-```
-
-The script always resolves back to its own repository folder, so relative paths
-keep working no matter where you call it from.
-
----
-
-## Project structure
-
-```
-mastery-stack/
-├── bin/mastery                 # full helper (up, search, node, site, db, ...)
-├── bin/dev                     # legacy simple helper (up, site, db, exec)
-├── docker-compose.yml          # core services
-├── compose/
-│   └── search.yml              # optional search engines (search profile)
-├── config/
-│   ├── php/                    # PHP-FPM Dockerfile + php.ini
-│   ├── nginx/                  # common conf + magento/laravel vhost templates
-│   ├── mysql/                  # per-version my.cnf overrides
-│   ├── elasticsearch/          # Elasticsearch image (adds Magento plugins)
-│   └── opensearch/             # OpenSearch image (adds Magento plugins)
-├── data/                       # your projects (mounted at /var/www) — gitignored
-├── dump/                       # SQL dumps for import/export — gitignored
-├── .env.example                # documented defaults; copy to .env
-├── CONTRIBUTING.md
-└── LICENSE
-```
-
-`data/` and `dump/` are ignored by Git. `bin/mastery` creates `.env` from
-`.env.example` on first run.
-
----
-
-## Core vs. optional services
-
-Mastery Stack keeps core and optional services in separate Compose files:
-
-| File | Services | Purpose |
-|------|----------|---------|
-| `docker-compose.yml` | `nginx`, `php82`–`php85`, `mysql80`, `mysql84`, `mailpit`, `phpmyadmin` (+ profiled `mailhog`, `node`) | Core stack; Mailpit default email catcher. |
-| `compose/search.yml` | `opensearch`, `opensearch-dashboards`, `elasticsearch`, `kibana` | Optional search; independent `opensearch`/`elasticsearch` profiles. |
-| `compose/optional.yml` | `redis`, `rabbitmq`, `valkey` | Optional caching/messaging; **not started automatically**. |
-
-`bin/mastery up` starts core only. Search engines are optional and independent:
-
-```bash
-./bin/mastery search up opensearch      # OpenSearch + Dashboards
-./bin/mastery search up elasticsearch   # Elasticsearch + Kibana
-./bin/mastery search up all             # both
-./bin/mastery search down opensearch|elasticsearch|all
-```
-
-Optional caching/messaging in `compose/optional.yml` are also **never started by `dev up`**:
-
-```bash
-docker compose -f docker-compose.yml -f compose/optional.yml --profile redis up -d
-docker compose -f docker-compose.yml -f compose/optional.yml --profile rabbitmq up -d
-docker compose -f docker-compose.yml -f compose/optional.yml --profile valkey up -d
-```
-
-See `docs/optional-services.md` for ports, credentials, healthchecks, PHP/Magento/Laravel examples. Frontend/email: `docs/frontend-email.md`. Portainer: `docs/portainer.md`. Performance tuning: `docs/performance.md`.
-
----
-
-## Services & URLs
-
-### Exposed on the host
-
-| Service | URL / Port | Credentials |
-|---------|------------|-------------|
-| nginx (web) | `http://<site-domain>` (port `$HTTP_PORT`, default `80`) | — |
-| MySQL 8.0 (default) | `127.0.0.1:$MYSQL80_PORT` (default `3380`) | `root` / `$MYSQL_ROOT_PASSWORD` |
-| MySQL 8.4 | `127.0.0.1:$MYSQL84_PORT` (default `3384`) | `root` / `$MYSQL_ROOT_PASSWORD` |
-| phpMyAdmin | `http://localhost:$PHPMYADMIN_PORT` (default `8080`) | `root` / `$MYSQL_ROOT_PASSWORD` |
-| Portainer CE | `https://localhost:$PORTAINER_PORT` (default `9443`) | admin set on first boot |
-| Elasticsearch | `http://127.0.0.1:$ES_PORT` (default `9200`) | none (local dev security disabled) |
-| Kibana | `http://localhost:$KIBANA_PORT` (default `5602`) | none |
-| OpenSearch | `http://127.0.0.1:$OS_PORT` (default `9201`) | none (local dev security disabled) |
-| OpenSearch Dashboards | `http://localhost:$OS_DASHBOARDS_PORT` (default `5601`) | none |
-| Mailpit SMTP | `127.0.0.1:$MAILPIT_SMTP_PORT` (default `1025`) | — |
-| Mailpit web UI | `http://localhost:$MAILPIT_HTTP_PORT` (default `8025`) | — |
-| MailHog (optional, profile) | `127.0.0.1:$MAILHOG_SMTP_PORT` / `:$MAILHOG_HTTP_PORT` (defaults `1026/8026`) | — |
-
-### Inside the Docker network (`local`)
-
-Containers address each other by **service name**:
-
-| Hostname | Port | Use |
-|----------|------|-----|
-| `nginx` | 80 | web entry point |
-| `php82` `php83` `php84` `php85` | 9000 | PHP-FPM |
-| `mysql80` `mysql84` | 3306 | databases |
-| `elasticsearch` | 9200 | search |
-| `opensearch` | 9200 | search |
-| `mailhog` | 1025 / 8025 | SMTP / UI |
-
-Unknown hostnames answered by nginx return `404`.
-
----
+| Requirement | Details |
+|---|---|
+| Docker Engine + Compose v2 | `docker compose`, not legacy `docker-compose` |
+| Linux | `/etc/hosts` automation for `site add` uses `sudo` |
+| Git | To clone the repository |
+| Free port 80 | Or set a different `HTTP_PORT` in `.env` |
+| 8 GB RAM recommended | More if you run Magento plus a search engine; limits are configurable |
 
 ## Quick start
 
 ```bash
-cd ~/mastery-stack
-
-# 1. Install/validate and start
+git clone https://github.com/Magento-Mastery/MasteryStack.git
+cd MasteryStack
+./masterystack validate
 ./masterystack install
 ./masterystack start
-
-# 2. Register a project
-./masterystack site add shop.test magento 8.3 shop
-./masterystack site add api.test laravel 8.4 api
-
-# 3. Useful commands
 ./masterystack status
-./masterystack logs nginx
-./masterystack php 8.4
-./masterystack search opensearch
-./masterystack optional redis up
-./masterystack db backup mysql80 shop
-
-# 4. Open the site
-#    http://shop.test
-#    http://api.test
 ```
 
-`./bin/mastery` remains available for advanced/low-level commands; `./bin/dev`
-keeps the legacy simple workflow.
+`install` creates `.env` from `.env.example`, checks Docker, and builds the core images. The first build takes a few minutes. Before the first `start`, set a strong `MYSQL_ROOT_PASSWORD` (and the optional service passwords) in `.env`.
 
-The PHP-FPM workers run as **your host user** (UID/GID auto-detected), so files
-created under `data/` stay owned by you — no `sudo` needed after setup.
-
----
-
-## The `masterystack` CLI
-
-Simple commands:
-- `./masterystack install` — dependency checks, `.env` bootstrap, build core images
-- `./masterystack start|stop|restart|status`
-- `./masterystack logs [service]`
-- `./masterystack validate` — env/docker/compose checks
-- `./masterystack php <8.2|8.3|8.4|8.5>` — set `DEFAULT_PHP`
-- `./masterystack search <opensearch|elasticsearch|all|off>`
-- `./masterystack optional <redis|rabbitmq|valkey|mailhog|node> <up|down>`
-- `./masterystack db backup|restore ...`
-
-## The `dev` command
-
-```text
-Stack
-  dev up [service...]            start everything (builds on first run)
-  dev down                       stop everything
-  dev build [service...]         rebuild images
-  dev ps | logs [svc] | restart [svc]
-
-Sites (nginx vhost + /etc/hosts entry)
-  dev site add <domain> <magento|laravel> <php 8.2|8.3|8.4|8.5> [folder-in-data]
-  dev site rm  <domain>
-
-Run commands inside a project (as your user)
-  dev exec <php 8.3> <folder> <cmd...>
-  dev sh   <php 8.3> [folder]
-
-Databases (mysql80 | mysql84)
-  dev db create <server> <db>
-  dev db import <server> <db> <file>
-  dev db export <server> <db>
-  dev db cli    <server> [db]
-```
-
-Use `dev up <service>` / `dev build <service>` to act on a single container,
-e.g. `dev up opensearch`.
-
----
-
-## Working with sites
-
-A site is defined by a generated nginx vhost in `config/nginx/conf.d/<domain>.conf`,
-based on a template in `config/nginx/templates/`:
-
-- `magento.conf.tpl` — Magento 2 only: `<project>/pub`, static/media rewrites, protected media dirs, limited PHP entrypoints. **Not generic PHP.**
-- `laravel.conf.tpl` — `<project>/public`, front-controller routing.
-- `symfony.conf.tpl` — `<project>/public`, Symfony front controller (`index.php`) rules.
-- `wordpress.conf.tpl` — `<project>` (WP root), upload PHP execution denied.
-- `custom.conf.tpl` — `<project>/public`, generic front-controller PHP app.
-
-`dev site add` substitutes domain/project/PHP/timeouts, adds `127.0.0.1 <domain>` to `/etc/hosts`, and reloads nginx. Bare domains get `.test` automatically.
+### Create your first site
 
 ```bash
-./bin/mastery site add shop.test magento 8.3 shop
-./bin/mastery site add api.test  laravel 8.4 api
-./bin/mastery site add app.test  symfony 8.4 app
-./bin/mastery site add blog.test wordpress 8.3 blog
-./bin/mastery site add legacy    custom 8.2 legacy
-./bin/mastery site rm  shop.test
+mkdir -p data/demo/public
+cat > data/demo/public/index.php <<'PHP'
+<?php
+echo "MasteryStack is running on PHP " . PHP_VERSION;
+PHP
+
+./masterystack site add demo.test custom 8.3 demo
+curl -s http://demo.test/
 ```
 
-Use any hostname you like (`.test`, `.localhost`, etc.). Project source lives in
-`data/<folder>`.
+Expected output:
 
----
+```text
+MasteryStack is running on PHP 8.3.x
+```
 
-## Working with databases
+`site add` creates the Nginx vhost, adds `127.0.0.1 demo.test` to `/etc/hosts`, and reloads Nginx. If you changed `HTTP_PORT`, append it to the URL.
 
-**Default DB:** `mysql80` (MySQL 8.0). `mysql84` (8.4) is also available. Both use
-`utf8mb4`, `root`/`$MYSQL_ROOT_PASSWORD`, persistent Docker volumes, and mount
-`dump/` at `/dump`. Host ports are configurable to avoid conflicts with existing Ubuntu MySQL.
+For a longer tour, see [docs/demo.md](docs/demo.md).
 
-### Connection details
+## Service URLs
 
-| From | Host | Port | User | Password | Notes |
-|------|------|------|------|----------|-------|
-| Host app / GUI | `127.0.0.1` | `$MYSQL80_PORT` (3380) | `root` | `$MYSQL_ROOT_PASSWORD` | mysql84: `$MYSQL84_PORT` (3384) |
-| Docker container (same network) | `mysql80` | `3306` | `root` | `$MYSQL_ROOT_PASSWORD` | mysql84: host `mysql84`, port `3306` |
-| phpMyAdmin | `mysql80` or `mysql84` | `3306` | `root` | `$MYSQL_ROOT_PASSWORD` | http://localhost:$PHPMYADMIN_PORT (default 8080), `PMA_ARBITRARY=1` |
+All services bind to `127.0.0.1` by default.
 
-### Commands
+| Service | URL / address | Start with |
+|---|---|---|
+| Nginx | `http://<site>.test` (`HTTP_PORT`, default 80) | `./masterystack start` |
+| phpMyAdmin | `http://127.0.0.1:8080` | `./masterystack start` |
+| Portainer CE | `https://127.0.0.1:9443` | `./masterystack start` |
+| Mailpit UI | `http://127.0.0.1:8025` | `./masterystack start` |
+| Mailpit SMTP | `127.0.0.1:1025` | `./masterystack start` |
+| MySQL 8.0 | `127.0.0.1:3380` | `./masterystack start` |
+| MySQL 8.4 | `127.0.0.1:3384` | `./masterystack start` |
+| OpenSearch | `http://127.0.0.1:9201` | `./masterystack search opensearch` |
+| OpenSearch Dashboards | `http://127.0.0.1:5601` | `./masterystack search opensearch` |
+| Elasticsearch | `http://127.0.0.1:9200` | `./masterystack search elasticsearch` |
+| Kibana | `http://127.0.0.1:5602` | `./masterystack search elasticsearch` |
+| Redis | `127.0.0.1:6379` | `./masterystack optional redis up` |
+| RabbitMQ AMQP | `127.0.0.1:5672` | `./masterystack optional rabbitmq up` |
+| RabbitMQ Management | `http://127.0.0.1:15672` | `./masterystack optional rabbitmq up` |
+| Valkey | `127.0.0.1:6380` | `./masterystack optional valkey up` |
+| Node dev server | `http://127.0.0.1:5173` | `./bin/mastery node <folder> ...` |
+| MailHog UI | `http://127.0.0.1:8026` | `./masterystack optional mailhog up` |
+
+Default credentials:
+
+- MySQL root password: `MYSQL_ROOT_PASSWORD` from `.env` (default `change-me` — change it before first start).
+- Redis password: `REDIS_PASSWORD` (default `redis`).
+- RabbitMQ: `RABBITMQ_USER` / `RABBITMQ_PASSWORD` (default `mastery` / `mastery`).
+- Valkey password: `VALKEY_PASSWORD` (default `valkey`).
+
+## CLI
+
+Use `./masterystack` for day-to-day work; `./bin/mastery` exposes the lower-level helpers. Run either from the repository root.
+
+| Command | Purpose |
+|---|---|
+| `./masterystack install` | Check dependencies, create `.env`, build core images |
+| `./masterystack start` | Start core services |
+| `./masterystack stop` | Stop core services (optional services stay running) |
+| `./masterystack restart` | Restart core services |
+| `./masterystack status` | Show services and health |
+| `./masterystack logs [service]` | Follow logs (all core services, or one service) |
+| `./masterystack validate` | Validate Docker, `.env`, ports, and Compose config |
+| `./masterystack php <8.2\|8.3\|8.4\|8.5>` | Set the default PHP version for new sites |
+| `./masterystack site add <domain> <type> [php] [folder]` | Create an Nginx vhost and `/etc/hosts` entry |
+| `./masterystack site rm <domain>` | Remove a vhost and hosts entry |
+| `./masterystack search <opensearch\|elasticsearch\|all\|off>` | Manage search services |
+| `./masterystack optional <redis\|rabbitmq\|valkey\|mailhog\|node> <up\|down>` | Manage optional services |
+| `./masterystack db backup <server> <db> [file]` | Back up a database |
+| `./masterystack db restore <server> <db> <file>` | Restore a database |
+
+Advanced helpers:
+
+```bash
+./bin/mastery up [service...]
+./bin/mastery build [service...]
+./bin/mastery exec 8.3 shop composer install
+./bin/mastery sh 8.4 shop
+./bin/mastery node shop npm ci
+./bin/mastery node shop npm run build
+./bin/mastery db create mysql80 shop
+./bin/mastery db import mysql80 shop dump/shop.sql.gz
+./bin/mastery site add shop.test magento 8.4 shop
+./bin/mastery search up opensearch
+```
+
+`./bin/dev` is a legacy compatibility helper. New work should use `./masterystack` or `./bin/mastery`.
+
+## PHP version management
+
+All four PHP versions are available at the same time:
+
+```bash
+./masterystack php 8.4                     # default for future site add calls
+./masterystack site add api.test laravel 8.4 api
+./masterystack site add legacy.test custom 8.2 legacy
+```
+
+Each vhost points at a specific FPM service (`php82`, `php83`, `php84`, or `php85`). You can verify the selected version:
+
+```bash
+./bin/mastery exec 8.4 api php -v
+./bin/mastery exec 8.3 api php -m
+```
+
+Included extensions: `bcmath calendar exif gd intl mysqli opcache pcntl pdo_mysql redis soap sockets sodium xsl zip`, plus Xdebug. Composer 2 and Node/npm are preinstalled in the PHP images.
+
+PHP settings are layered: `config/php/php.ini` (shared) + `config/php/<version>/php.ini` (per-version), with runtime overrides for `PHP_MEMORY_LIMIT`, `PHP_MAX_EXECUTION_TIME`, and `XDEBUG_MODE`.
+
+### Xdebug
+
+```bash
+# .env
+XDEBUG_MODE=debug
+```
+
+Configure your IDE to listen on port `9003`. Trigger a debug session per request with `XDEBUG_TRIGGER=1`; the client host is `host.docker.internal`.
+
+## Magento 2 compatibility
+
+MasteryStack ships the services Magento needs, but Magento's requirements change by release. Confirm the exact matrix for the Magento version you install.
+
+| Magento | PHP | MySQL | Search | Stack notes |
+|---|---|---|---|---|
+| 2.4.7 | 8.2, 8.3 | 8.0 | Elasticsearch 8.x or OpenSearch 2.x | Use `mysql80`; set `ES_VERSION=7.17.25` if you specifically need ES 7 |
+| 2.4.8 | 8.3, 8.4 | 8.4 | OpenSearch 2.19 | Default `OS_VERSION=2.19.0` matches the initial 2.4.8 line |
+| 2.4.9 | 8.5 | 8.4 | OpenSearch 3.x | Set `OS_VERSION` to a 3.x release and rebuild `opensearch` |
+
+Example install flags:
+
+```bash
+# OpenSearch (Magento 2.4.8 default target)
+bin/magento setup:install ... \
+  --search-engine=opensearch \
+  --opensearch-host=opensearch \
+  --opensearch-port=9200 \
+  --opensearch-index-prefix=magento2
+
+# Elasticsearch 8.x (Magento 2.4.7)
+bin/magento setup:install ... \
+  --search-engine=elasticsearch8 \
+  --elasticsearch-host=elasticsearch \
+  --elasticsearch-port=9200 \
+  --elasticsearch-index-prefix=magento2
+```
+
+For a Magento 2.4.9 store, set `OS_VERSION` to a supported 3.x release, run `./bin/mastery build opensearch`, then start search with `./masterystack search opensearch`.
+
+## Working with services
+
+### Databases
+
+MySQL 8.0 is the default database; MySQL 8.4 is available for Magento 2.4.8+ and newer apps. Both use `utf8mb4`, persistent volumes, and `dump/` mounted at `/dump`.
+
+| From | Host | Port |
+|---|---|---|
+| Host | `127.0.0.1` | `MYSQL80_PORT` (3380) / `MYSQL84_PORT` (3384) |
+| Containers | `mysql80` / `mysql84` | `3306` |
 
 ```bash
 ./bin/mastery db create mysql80 shop
-./bin/mastery db import mysql80 shop shop.sql.gz    # streams .sql/.sql.gz, --max_allowed_packet=256M
-./bin/mastery db export mysql84 api                 # dump/api-<date>.sql.gz
-./bin/mastery db cli    mysql80 shop
+./bin/mastery db import mysql80 shop dump/shop.sql.gz
+./bin/mastery db export mysql84 api
+./bin/mastery db cli mysql80 shop
 ```
 
-Standalone scripts (same behavior, useful in CI/cron):
-```bash
-./scripts/db-backup.sh mysql80 shop [out.sql.gz]
-./scripts/db-restore.sh mysql80 shop dump/shop.sql.gz
-```
+Standalone scripts are available at `scripts/db-backup.sh` and `scripts/db-restore.sh`. Initialization scripts placed in `config/mysql/init/80` or `config/mysql/init/84` run only when the database volume is first created.
 
-### Large Magento imports
-
-`dev db import` / `scripts/db-restore.sh` stream files (no shell buffering), support `.sql.gz`, and pass `--max_allowed_packet=256M`. Server-side `max_allowed_packet=256M` is set in `config/mysql/80.cnf` and `84.cnf`. For very large dumps, prefer CLI import over phpMyAdmin; phpMyAdmin limits are configurable via `PHPMYADMIN_UPLOAD_LIMIT/MEMORY_LIMIT/MAX_EXECUTION_TIME`.
-
-### Initialization scripts
-
-Place `.sh`/`.sql`/`.sql.gz` in `config/mysql/init/80` or `init/84`. They run only on first init (empty volume). See `config/mysql/init/README.md`.
-
----
-
-## Search engines
-
-Independent optional profiles in `compose/search.yml`. Both are single-node, local-only (`127.0.0.1`), persistent volumes, configurable JVM heap, healthchecks, dev-security disabled. Engine/dashboard versions follow the same `ES_VERSION`/`OS_VERSION`.
-
-| Stack | Containers | Version var | Host ports | Notes |
-|-------|------------|-------------|------------|-------|
-| Elasticsearch | `elasticsearch`, `kibana` | `ES_VERSION` | `$ES_PORT`→9200, `$KIBANA_PORT`→5601 | Kibana uses same ES version |
-| OpenSearch | `opensearch`, `opensearch-dashboards` | `OS_VERSION` | `$OS_PORT`→9200, `$OS_DASHBOARDS_PORT`→5601 | Dashboards uses same OS version |
-
-Start either or both:
-```bash
-./bin/mastery search up opensearch
-./bin/mastery search up elasticsearch
-./bin/mastery search up all
-```
-
-### Magento 2 search configuration
-
-From inside Docker network (app container): host `elasticsearch` or `opensearch`, port `9200`.
-From host: `127.0.0.1:$ES_PORT` / `127.0.0.1:$OS_PORT`.
+### Search
 
 ```bash
-# Elasticsearch 8.x (Magento 2.4.7+)
-bin/magento setup:install ... --search-engine=elasticsearch8 \
-  --elasticsearch-host=elasticsearch --elasticsearch-port=9200 --elasticsearch-index-prefix=magento2
-
-# Elasticsearch 7.17.x (Magento 2.4.4-2.4.6) - set ES_VERSION=7.17.25, rebuild
---search-engine=elasticsearch7 --elasticsearch-host=elasticsearch --elasticsearch-port=9200
-
-# OpenSearch (Magento 2.4.6+)
-bin/magento setup:install ... --search-engine=opensearch \
-  --opensearch-host=opensearch --opensearch-port=9200 --opensearch-index-prefix=magento2
+./masterystack search opensearch
+./masterystack search elasticsearch
+./masterystack search all
+./masterystack search off
 ```
 
-Existing install: `bin/magento config:set catalog/search/engine opensearch` and set host/port/prefix keys, then `bin/magento indexer:reindex catalogsearch_fulltext`.
+Search services are optional profiles in `compose/search.yml`. Both include the ICU and phonetic plugins used by Magento.
 
----
+### Redis, RabbitMQ, Valkey, MailHog, Node
 
-## PHP & Magento compatibility
+```bash
+./masterystack optional redis up
+./masterystack optional redis down
+./masterystack optional rabbitmq up
+./masterystack optional valkey up
+./masterystack optional mailhog up
+```
 
-| PHP | Best for |
-|-----|----------|
-| **8.2** | Magento 2.4.7 |
-| **8.3** | Magento 2.4.7 / 2.4.8 |
-| **8.4** | Magento 2.4.8 |
-| **8.5** | Laravel only |
+Optional services live in `compose/optional.yml`; `mailhog` and `node` are profiles in the core Compose file. `./masterystack stop` does not stop optional services — use the matching `down` command.
 
-Every PHP image ships Composer 2, Xdebug (disabled by default), OPcache, Node.js/npm,
-msmtp (relayed to MailHog), and common extensions for Magento 2, Laravel, Symfony, WordPress:
-`bcmath calendar exif gd intl mysqli opcache pcntl pdo_mysql redis soap sockets sodium xsl zip`.
+### Email
 
-PHP config is layered: `config/php/php.ini` (shared) + `config/php/<version>/php.ini` (per-version).
-`PHP_MEMORY_LIMIT`, `PHP_MAX_EXECUTION_TIME`, `XDEBUG_MODE` are configurable via `.env`.
-Enable Xdebug per request with `XDEBUG_TRIGGER=1` (client: `host.docker.internal:9003`).
+Mailpit catches mail from PHP `mail()` and common frameworks at `mailpit:1025`. The web UI is at `http://127.0.0.1:8025`.
 
-Nginx vhosts select PHP-FPM by service name (`php82`..`php85`) via `dev site add ... <php>`.
-See `config/php/README.md` for adding future PHP versions.
+```dotenv
+# Laravel
+MAIL_MAILER=smtp
+MAIL_HOST=mailpit
+MAIL_PORT=1025
+MAIL_USERNAME=null
+MAIL_PASSWORD=null
+MAIL_ENCRYPTION=null
+```
 
-Search-engine guidance: Magento 2.4.7+ uses Elasticsearch 8.x; 2.4.4–2.4.6 need
-Elasticsearch 7.17.x (`ES_VERSION=7.17.25`). OpenSearch 2.x is supported on
-recent 2.4.x releases. Always confirm the exact matrix against Adobe's system
-requirements for your version.
+```dotenv
+# Symfony
+MAILER_DSN=smtp://mailpit:1025
+```
 
----
+MailHog is available as a compatibility profile. PHP images relay sendmail to Mailpit, so point your app at Mailpit unless you override `/etc/msmtprc`.
+
+### Node.js tooling
+
+```bash
+./bin/mastery node shop npm ci
+./bin/mastery node shop npm run build
+./bin/mastery node shop npm run dev -- --host 0.0.0.0
+```
+
+Node runs as your host UID/GID, shares `data/` with PHP and Nginx, and exposes `NODE_PORT` (default 5173) for dev servers. Use `NODE_VERSION` to change the Node image version.
 
 ## Configuration
 
-All per-service configuration lives under `config/` and is mounted read-only by
-Compose:
-
-- **PHP** — shared defaults in `config/php/php.ini`; per-version overrides in `config/php/<version>/php.ini`. Memory/execution/Xdebug tunable via `.env`. See `config/php/README.md`.
-- **MySQL** — `config/mysql/80.cnf`, `config/mysql/84.cnf` (charset, buffer pool, packet size).
-- **nginx** — common config rendered from `config/nginx/templates/00-common.conf.tpl`; per-site vhosts generated from `config/nginx/templates/*.conf.tpl`. See `config/nginx/README.md`.
-- **Search images** — `config/elasticsearch/Dockerfile`, `config/opensearch/Dockerfile`.
-
-Versions and secrets live in `.env`:
-
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `HOST_UID` / `HOST_GID` | auto-set by `dev` | PHP worker ownership (matches your user) |
-| `HTTP_PORT` | `80` | nginx host port |
-| `MYSQL80_PORT` | `3380` | MySQL 8.0 host port |
-| `MYSQL84_PORT` | `3384` | MySQL 8.4 host port |
-| `PHPMYADMIN_PORT` | `8080` | phpMyAdmin host port |
-| `MAILPIT_HTTP_PORT` | `8025` | Mailpit web UI host port |
-| `MAILPIT_SMTP_PORT` | `1025` | Mailpit SMTP host port |
-| `MAILHOG_HTTP_PORT` | `8026` | MailHog web UI host port (optional profile) |
-| `MAILHOG_SMTP_PORT` | `1026` | MailHog SMTP host port (optional profile) |
-| `NODE_VERSION` | `22` | Node.js container version (optional profile) |
-| `NODE_PORT` | `5173` | Node dev server host port |
-| `PORTAINER_PORT` | `9443` | Portainer HTTPS host port (localhost-only) |
-| `ES_PORT` | `9200` | Elasticsearch host port |
-| `OS_PORT` | `9201` | OpenSearch host port |
-| `OS_DASHBOARDS_PORT` | `5601` | OpenSearch Dashboards host port |
-| `OS_JAVA_HEAP` | `512m` | OpenSearch JVM heap (Xms/Xmx) |
-| `ES_JAVA_HEAP` | `512m` | Elasticsearch JVM heap (Xms/Xmx) |
-| `KIBANA_PORT` | `5602` | Kibana host port |
-| `PHP_MEMORY_LIMIT` | `2G` | PHP `memory_limit` for all PHP services |
-| `PHP_MAX_EXECUTION_TIME` | `600` | PHP `max_execution_time` for all PHP services |
-| `XDEBUG_MODE` | `off` | Xdebug mode (`off`, `debug`, `develop`, `coverage`, ...) |
-| `NGINX_CLIENT_MAX_BODY_SIZE` | `256M` | nginx `client_max_body_size` |
-| `NGINX_FASTCGI_READ_TIMEOUT` | `600s` | nginx/fastcgi read timeout |
-| `NGINX_FASTCGI_CONNECT_TIMEOUT` | `60s` | fastcgi connect timeout |
-| `MYSQL_ROOT_PASSWORD` | `change-me` | MySQL `root` password |
-| `PHPMYADMIN_UPLOAD_LIMIT` | `512M` | phpMyAdmin upload limit |
-| `PHPMYADMIN_MEMORY_LIMIT` | `1024M` | phpMyAdmin memory limit |
-| `PHPMYADMIN_MAX_EXECUTION_TIME` | `600` | phpMyAdmin max execution time |
-| `REDIS_PORT` | `6379` | Redis host port (optional profile) |
-| `REDIS_PASSWORD` | `redis` | Redis password |
-| `REDIS_MAXMEMORY` | `256mb` | Redis max memory |
-| `REDIS_MAXMEMORY_POLICY` | `allkeys-lru` | Redis eviction policy |
-| `RABBITMQ_PORT` | `5672` | RabbitMQ AMQP host port |
-| `RABBITMQ_MANAGEMENT_PORT` | `15672` | RabbitMQ Management UI host port |
-| `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | `mastery` | RabbitMQ credentials |
-| `RABBITMQ_VHOST` | `/` | RabbitMQ vhost |
-| `VALKEY_PORT` | `6380` | Valkey host port (optional profile) |
-| `VALKEY_PASSWORD` | `valkey` | Valkey password |
-| `VALKEY_MAXMEMORY` | `256mb` | Valkey max memory |
-| `VALKEY_MAXMEMORY_POLICY` | `allkeys-lru` | Valkey eviction policy |
-| `ES_VERSION` | `8.17.0` | Elasticsearch image version |
-| `OS_VERSION` | `2.19.0` | OpenSearch image version |
-
-Change `MYSQL_ROOT_PASSWORD` **before the first start** if you want something
-other than the default.
-
----
-
-## Environment variables & secrets
-
-- Runtime configuration is read from `.env`, which `bin/mastery` creates from the
-  committed `.env.example`.
-- **`.env` is git-ignored and must never be committed.** It may hold passwords.
-- `data/` and `dump/` are also git-ignored; never commit project files, database
-  dumps, or credentials.
-- To change a default, edit `.env.example` (documented, secret-free) and your
-  local `.env`.
-
----
+- `.env` is created from `.env.example` and is gitignored. Never commit it.
+- `data/` holds projects and `dump/` holds SQL dumps; both are gitignored.
+- Apply a resource profile with `./masterystack profile <lightweight|balanced|high-performance>`.
+- Per-service configuration lives in `config/` and is documented in [Configuration examples](docs/examples/configuration.md).
+- Full environment variable reference: [`.env.example`](.env.example).
 
 ## Updating
 
-`bin/mastery` and the Compose files are updated by pulling the repository. To update
-images and versions:
+```bash
+git pull
+./masterystack install
+./masterystack start
+```
+
+To refresh base images and rebuild custom images:
 
 ```bash
-# Rebuild all custom images against the latest base layers
-./bin/mastery build --pull
+docker compose -f docker-compose.yml -f compose/search.yml \
+  --profile opensearch --profile elasticsearch pull --ignore-buildable
+docker compose -f docker-compose.yml -f compose/search.yml \
+  --profile opensearch --profile elasticsearch build --pull
 ./bin/mastery up
-
-# Update one service
-./bin/mastery build --pull php83
 ```
 
-### Bump a version
-
-1. Edit `.env` (for example `ES_VERSION` or `OS_VERSION`).
-2. Rebuild that image: `./bin/mastery build elasticsearch` / `./bin/mastery build opensearch`.
-3. Start it: `./bin/mastery up elasticsearch` / `./bin/mastery up opensearch`.
-
-Elasticsearch/OpenSearch cannot reuse a data volume across incompatible major
-versions. When switching majors, remove the old volume first (this deletes the
-index):
+When switching search engine majors, remove the old search volume first (this deletes the index):
 
 ```bash
-docker compose rm -sf elasticsearch
-docker volume rm mastery-stack_es_data      # or mastery-stack_os_data
+./bin/mastery search down all
+docker volume rm mastery-stack_es_data mastery-stack_os_data
 ```
-
-> MySQL and search data live in named Docker volumes (`mysql80_data`,
-> `mysql84_data`, `es_data`, `os_data`). Project files live in `data/`.
-
----
 
 ## Troubleshooting
 
-| Symptom | Fix |
-|---------|-----|
-| `port is already allocated` on `HTTP_PORT` (default `80`) | Stop host nginx/Apache, or change `HTTP_PORT` in `.env`. |
-| Site returns `404` | The domain has no vhost yet — run `dev site add ...` (or check the spelling matches `/etc/hosts`). |
-| `dev site add` fails on `/etc/hosts` | It needs `sudo`; it also assumes Linux. |
-| PHP 8.5 image fails to build | An extension isn't available yet — remove it from `config/php/Dockerfile` and `dev build php85`. |
-| Permission denied writing in `data/` | Run `./bin/mastery up` once so UID/GID in `.env` match your user, then rebuild PHP images. |
-| Low memory | Start only one search engine, or fewer PHP versions/services. |
-| Need a clean slate | `./bin/mastery down` stops containers; `docker compose down -v` also **deletes database/search data**. |
+| Problem | Fix |
+|---|---|
+| `port is already allocated` | Stop the host service using the port, or change the matching variable in `.env` and restart. |
+| Site returns `404` | Run `./masterystack site add ...`, confirm the domain is in `/etc/hosts`, then check `./masterystack logs nginx`. |
+| `site add` fails on `/etc/hosts` | It requires `sudo` and a Linux host. |
+| Permission denied writing in `data/` | Ensure `HOST_UID`/`HOST_GID` match `id -u`/`id -g`, then rebuild the PHP image: `./bin/mastery build php83`. |
+| Docker daemon not reachable | Start Docker, then run `./masterystack validate`. |
+| phpMyAdmin unreachable | Confirm `./masterystack status` shows the service healthy and port 8080 is free; change `PHPMYADMIN_PORT` in `.env` if needed. |
+| Portainer not loading | Wait for first-boot initialization. Use `https://127.0.0.1:9443` and accept the self-signed certificate. |
+| Magento search errors | Run one search engine, match it to your Magento release, then `bin/magento indexer:reindex`. |
+| Low memory | Start only one search engine, stop unused PHP services, or apply the `lightweight` profile. |
+| Need a clean slate | `./masterystack stop` is non-destructive. See [Reset services or volumes](docs/guide/troubleshooting.md#reset-services-or-volumes-destructive) before deleting data. |
 
----
+More: [Troubleshooting guide](docs/guide/troubleshooting.md).
+
+## Documentation
+
+- [Installation on Ubuntu](docs/guide/installation-ubuntu.md)
+- [Five-minute demo](docs/demo.md)
+- [Architecture overview](docs/architecture/overview.md)
+- [Service reference](docs/reference/services.md)
+- [Configuration examples](docs/examples/configuration.md)
+- [Optional services](docs/optional-services.md)
+- [Frontend and email](docs/frontend-email.md)
+- [Performance tuning](docs/performance.md)
+- [Portainer](docs/portainer.md)
+- [Troubleshooting](docs/guide/troubleshooting.md)
 
 ## Contributing
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Security issues should be reported privately as described in [SECURITY.md](SECURITY.md).
+
+Before opening a pull request:
+
+```bash
+docker compose --env-file .env.example -f docker-compose.yml config --quiet
+bash -n masterystack bin/mastery bin/dev install.sh start.sh stop.sh scripts/*.sh \
+  tests/integration/run.sh tests/integration/lib/common.sh
+shellcheck -S warning masterystack bin/mastery bin/dev scripts/*.sh install.sh start.sh stop.sh \
+  tests/integration/run.sh tests/integration/lib/common.sh
+shellcheck -s sh config/php/docker-entrypoint.sh
+```
 
 ## License
 

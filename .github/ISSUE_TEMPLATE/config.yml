@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Documentation
+    url: https://github.com/Magento-Mastery/MasteryStack#documentation
+    about: Read the README, installation guide, and troubleshooting docs first.
   - name: Security vulnerability
-    url: https://github.com/magento-mastery/masterystack/security/advisories/new
-    about: Report security issues privately.
+    url: https://github.com/Magento-Mastery/MasteryStack/security/advisories/new
+    about: Report security issues privately. Do not open a public issue.

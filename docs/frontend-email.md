@@ -1,41 +1,57 @@
-# Frontend & email development services
+# Frontend and email development services
 
 ## Mailpit (default)
 
-Mailpit runs in core compose: SMTP `mailpit:1025` (inside Docker), UI `http://localhost:${MAILPIT_HTTP_PORT:-8025}`. SMTP catcher is local-only by default.
+Mailpit runs in the core stack:
 
-### PHP SMTP examples
+- SMTP: `mailpit:1025` inside Docker, `127.0.0.1:${MAILPIT_SMTP_PORT:-1025}` from the host
+- Web UI: <http://127.0.0.1:${MAILPIT_HTTP_PORT:-8025}>
 
-- **Laravel `.env`**:
-  ```dotenv
-  MAIL_MAILER=smtp
-  MAIL_HOST=mailpit
-  MAIL_PORT=1025
-  MAIL_USERNAME=null
-  MAIL_PASSWORD=null
-  MAIL_ENCRYPTION=null
-  ```
-- **Symfony `.env`**: `MAILER_DSN=smtp://mailpit:1025`
-- **WordPress (wp-config.php or SMTP plugin)**: host `mailpit`, port `1025`, no auth/TLS.
-- **Magento 2**: use SMTP module (e.g. Mageplaza/MagePal SMTP) with host `mailpit`, port `1025`; or rely on PHP `sendmail_path` (msmtp in PHP images already relays to `mailpit:1025`).
+PHP `mail()` works through the preconfigured msmtp relay in the PHP images.
 
-Generic PHP `mail()`/sendmail works in PHP containers because msmtp is configured to `mailpit:1025`.
+### Framework configuration
+
+**Laravel `.env`**
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_HOST=mailpit
+MAIL_PORT=1025
+MAIL_USERNAME=null
+MAIL_PASSWORD=null
+MAIL_ENCRYPTION=null
+```
+
+**Symfony `.env`**
+
+```dotenv
+MAILER_DSN=smtp://mailpit:1025
+```
+
+**WordPress**
+
+Use an SMTP plugin or configure it to use host `mailpit`, port `1025`, with no authentication or TLS. `wp-config.php` alone does not configure SMTP; use a plugin such as WP Mail SMTP.
+
+**Magento 2**
+
+Use an SMTP module (for example Mageplaza or MagePal SMTP) with host `mailpit` and port `1025`, or rely on PHP `sendmail_path` because the PHP images already relay sendmail to Mailpit.
 
 ## MailHog compatibility (optional)
 
-MailHog is available under profile `mailhog` to avoid port conflicts with Mailpit defaults.
+MailHog is available under the `mailhog` profile:
 
 ```bash
-# Stop Mailpit, start MailHog on same default ports if desired
-docker compose stop mailpit
-docker compose --profile mailhog up -d mailhog
+./masterystack optional mailhog up
+./masterystack optional mailhog down
 ```
 
-By default MailHog maps to `MAILHOG_HTTP_PORT=8026`, `MAILHOG_SMTP_PORT=1026` so it can run alongside Mailpit. Set them to 8025/1025 only when Mailpit is stopped. If using MailHog, point SMTP host to `mailhog`.
+It runs alongside Mailpit by default on host ports `8026` (UI) and `1026` (SMTP). Point applications at host `mailhog` and port `1025` inside Docker when using it.
 
-## Node.js container
+If you want MailHog on the standard Mailpit ports, stop Mailpit and change `MAILHOG_HTTP_PORT` / `MAILHOG_SMTP_PORT` to `8025` / `1025` before starting it.
 
-Optional profile `node`, configurable `NODE_VERSION` (default 22).
+## Node.js tooling
+
+The Node profile is optional and configurable with `NODE_VERSION` (default `22`).
 
 ```bash
 ./bin/mastery node shop npm ci
@@ -44,23 +60,48 @@ Optional profile `node`, configurable `NODE_VERSION` (default 22).
 ./bin/mastery node sh shop
 ```
 
-Mounts same `./data:/var/www`, runs as host UID/GID, has `npm_cache` and `composer_cache` volumes. Exposes `NODE_PORT` (default 5173) for Vite/dev servers.
+The container:
 
-### Frontend build examples
+- mounts the same `./data:/var/www`
+- runs as your host UID/GID
+- caches npm and Composer downloads in named volumes
+- publishes `NODE_PORT` (default `5173`) for Vite and other dev servers
 
-- **Vite / Laravel Vite**: in project, `npm run dev -- --host 0.0.0.0 --port 5173`; configure `server.host=true`, `server.hmr.host=<domain>`.
-- **Hyvä (Magento 2)**: run in theme dir, e.g. `./bin/mastery node shop/app/design/frontend/Vendor/theme/web/tailwind npm ci && npm run build`.
-- **Laravel Mix**: `./bin/mastery node app npm ci && npm run dev` / `npm run production`.
-- **Custom**: any npm/yarn/pnpm command via `dev node <folder> <cmd...>`.
+### Examples
+
+**Vite / Laravel Vite**
+
+```bash
+./bin/mastery node shop npm run dev -- --host 0.0.0.0 --port 5173
+```
+
+Configure `server.host=true` and `server.hmr.host=<domain>` in `vite.config.js` if hot reload needs the site hostname.
+
+**Hyvä (Magento 2)**
+
+```bash
+./bin/mastery node shop/app/design/frontend/Vendor/theme/web/tailwind npm ci
+./bin/mastery node shop/app/design/frontend/Vendor/theme/web/tailwind npm run build
+```
+
+**Laravel Mix**
+
+```bash
+./bin/mastery node app npm ci
+./bin/mastery node app npm run dev
+```
+
+**Any npm command**
+
+```bash
+./bin/mastery node <folder> <command...>
+```
 
 ## Cache volumes
 
-- `npm_cache` mounted at `/cache/npm` in node container (`npm_config_cache`).
-- `composer_cache` mounted at `/cache/composer` in PHP and node containers (`COMPOSER_HOME` for PHP).
+- `npm_cache` is mounted at `/cache/npm` in the Node container.
+- `composer_cache` is mounted at `/cache/composer` in PHP and Node containers.
 
-## PHP <-> Node communication
+## PHP and Node communication
 
-- Both mount `./data:/var/www`; built assets written by Node are immediately visible to PHP/nginx.
-- Node dev server (Vite) should bind `0.0.0.0`; browser reaches it via host-mapped `NODE_PORT`.
-- PHP apps call internal services by Docker service names (`mysql80`, `redis`, `mailpit`); Node scripts running in container can do the same on `local` network.
-- For host-run Node, use published localhost ports instead.
+Both PHP and Node mount `data/` at `/var/www`, so generated assets are visible to Nginx and PHP immediately. The Node dev server should bind `0.0.0.0` so the published host port works. PHP applications reach MySQL, Redis, Mailpit, and search by Docker service name; host-run Node code should use the published `127.0.0.1` ports instead.

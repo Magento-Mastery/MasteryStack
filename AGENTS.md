@@ -6,6 +6,7 @@
 - No package manager, lint, typecheck, or codegen. The executable checks are Compose validation, shell syntax, ShellCheck, and the integration suite.
 - Core: `docker-compose.yml`. Search: `compose/search.yml` (profiles `opensearch`, `elasticsearch`). Optional: `compose/optional.yml` (profiles `redis`, `rabbitmq`, `valkey`). `mailhog` and `node` are profiles in the core file, not `optional.yml`.
 - Compose project name is `mastery-stack`. Project files live in `data/`, dumps in `dump/`, databases/search use named volumes.
+- Brand assets live in `brand/`; visual and documentation conventions are in `docs/brand.md`. `docs/images/header.png` is a raster export of `brand/masterystack-header.svg`.
 
 ## Entrypoints
 

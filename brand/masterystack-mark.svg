@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="MasteryStack mark">
+<title>MasteryStack mark</title>
+<defs>
+    <mask id="slices" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <rect width="64" height="64" fill="#fff"/>
+      <rect x="0" y="22" width="64" height="3.5" fill="#000"/>
+      <rect x="0" y="38.5" width="64" height="3.5" fill="#000"/>
+    </mask>
+    <g id="markGlyph" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" mask="url(#slices)">
+      <path d="M12 50V14L32 34L52 14V50"/>
+    </g>
+    <g id="markTile">
+      <rect width="64" height="64" rx="14.7" fill="#101815" stroke="#26352E"/>
+    </g>
+  </defs>
+<g color="#2EE6A6"><use href="#markGlyph"/></g>
+</svg>

@@ -34,6 +34,7 @@ By participating, you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 | `config/<service>/` | Service configuration mounted by Compose |
 | `bin/mastery`, `masterystack` | CLI entrypoints |
 | `docs/` | User and architecture documentation |
+| `brand/` | Logo, icon, and social preview sources |
 | `data/`, `dump/` | Local project and dump directories (gitignored) |
 
 Keep the stack modular. Core services belong in `docker-compose.yml`; optional services belong in the matching Compose file behind a profile.
@@ -92,4 +93,5 @@ The integration suite is isolated from user projects and databases, but it is st
 - Use the product name **MasteryStack** and the tagline **One stack. All your projects.**
 - Prefer tested commands over prose.
 - Keep `README.md` focused on the first five minutes; put detail in `docs/`.
+- Follow the visual identity and documentation conventions in [`docs/brand.md`](docs/brand.md). Brand assets live in `brand/`.
 - Check relative links and images before opening the pull request.

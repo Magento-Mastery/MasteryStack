@@ -22,9 +22,7 @@ MasteryStack provides a configurable local stack for Magento 2, Laravel, Symfony
 
 | Portainer | OpenSearch Dashboards | Kibana |
 |---|---|---|
-| ![Portainer placeholder](docs/images/portainer-dashboard.png.placeholder) | ![OpenSearch Dashboards placeholder](docs/images/opensearch-dashboards.png.placeholder) | ![Kibana placeholder](docs/images/kibana.png.placeholder) |
-
-> Replace `.placeholder` files with real screenshots before public announcement.
+| ![Portainer](docs/images/portainer-dashboard.png) | ![OpenSearch Dashboards](docs/images/opensearch-dashboards.png) | ![Kibana](docs/images/kibana.png) |
 
 ## Requirements
 

@@ -883,6 +883,24 @@ button {
   border-bottom: 1px solid var(--line);
 }
 
+.attention-item {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.attention-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.attention-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
 .attention-list li:last-child {
   padding-bottom: 0;
   border-bottom: 0;

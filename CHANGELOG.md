@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- Read-only status dashboard at `http://localhost` with live service health, PHP runtime details, database inventory, generated vhosts, local search, and a raw JSON endpoint. Only `localhost` and `127.0.0.1` are served; other unmatched hosts return `404`.
 
 ## [1.0.0] - 2026-12-04
 

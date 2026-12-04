@@ -197,6 +197,12 @@ run in parallel and are capped at 800 milliseconds. MySQL queries run only after
 a successful TCP probe and use a one-second PDO timeout. A stack with stopped
 services returns in milliseconds and never reveals raw errors.
 
+The page auto-refreshes every 15 seconds while visible and includes a manual
+refresh button. Site and database lists have local search filters. Copy buttons
+copy connection host:port values and CLI commands; disabled services show the
+exact Docker Compose start command for display only. The page never executes
+commands.
+
 ## Optional live probes
 
 Fixed allowlist, no user input:

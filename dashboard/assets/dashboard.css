@@ -342,6 +342,30 @@ button {
   background: transparent;
 }
 
+.copy-button {
+  flex: none;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.25rem;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.66rem;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.copy-button:hover {
+  border-color: var(--muted);
+  color: var(--ink);
+}
+
+.copy-button.is-copied {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .main {
   max-width: 1320px;
   padding: clamp(1.25rem, 3vw, 2.25rem) clamp(1rem, 3vw, 2rem) 3rem;
@@ -370,6 +394,33 @@ button {
   color: var(--muted);
   font-size: 0.875rem;
   text-wrap: pretty;
+}
+
+.section-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.search {
+  display: block;
+}
+
+.search-input {
+  width: min(18rem, 40vw);
+  min-width: 0;
+  padding: 0.42rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.35rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.search-input::placeholder {
+  color: var(--muted);
 }
 
 .section-lead code,
@@ -567,6 +618,23 @@ button {
   color: var(--muted);
 }
 
+.port-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.port-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.port-row code {
+  font-size: 0.78rem;
+}
+
 .table td.empty,
 .mini-table td.empty {
   color: var(--muted);
@@ -654,6 +722,32 @@ button {
 
 .action-link:hover {
   text-decoration: underline;
+}
+
+.command-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 32rem;
+}
+
+.command-block .command {
+  padding: 0.14rem 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  overflow-wrap: anywhere;
+}
+
+.command-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0 0.15rem;
 }
 
 .muted {
@@ -934,6 +1028,12 @@ button {
   .section-head {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .section-tools,
+  .search,
+  .search-input {
+    width: 100%;
   }
 
   .page-footer {

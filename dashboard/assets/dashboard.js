@@ -58,6 +58,25 @@
     sites: 'Sites',
     'mail-tools': 'Mail & Tools',
   };
+  const REFRESH_MS = 15000;
+  const searchState = { sites: '', databases: '' };
+  const startCommands = {
+    mailhog: 'docker compose -f docker-compose.yml --profile mailhog up -d mailhog',
+    node: 'docker compose -f docker-compose.yml --profile node up -d node',
+    redis: 'docker compose -f docker-compose.yml -f compose/optional.yml --profile redis up -d redis',
+    rabbitmq:
+      'docker compose -f docker-compose.yml -f compose/optional.yml --profile rabbitmq up -d rabbitmq',
+    valkey:
+      'docker compose -f docker-compose.yml -f compose/optional.yml --profile valkey up -d valkey',
+    opensearch:
+      'docker compose -f docker-compose.yml -f compose/search.yml --profile opensearch up -d opensearch',
+    'opensearch-dashboards':
+      'docker compose -f docker-compose.yml -f compose/search.yml --profile opensearch up -d opensearch-dashboards',
+    elasticsearch:
+      'docker compose -f docker-compose.yml -f compose/search.yml --profile elasticsearch up -d elasticsearch',
+    kibana:
+      'docker compose -f docker-compose.yml -f compose/search.yml --profile elasticsearch up -d kibana',
+  };
 
   const main = document.getElementById('main');
   const notice = document.getElementById('notice');
@@ -69,9 +88,11 @@
     .map((link) => document.getElementById(link.hash.slice(1)))
     .filter(Boolean);
   const topbarSection = document.getElementById('topbar-section');
+  const copyStatus = document.getElementById('copy-status');
 
   let currentData = null;
   let scrollTicking = false;
+  let loading = false;
 
   function node(tag, className, text) {
     const element = document.createElement(tag);
@@ -90,6 +111,80 @@
     cell.colSpan = columns;
     row.append(cell);
     return row;
+  }
+
+  function copyButton(text, label) {
+    const button = node('button', 'copy-button', 'Copy');
+    button.type = 'button';
+    button.dataset.copy = text;
+    button.setAttribute('aria-label', label);
+    return button;
+  }
+
+  function commandBlock(command, label) {
+    const wrapper = node('div', 'command-block');
+    wrapper.append(node('code', 'command', command), copyButton(command, label));
+    return wrapper;
+  }
+
+  function inlineCommand(command, label) {
+    const wrapper = node('span', 'command-inline');
+    wrapper.append(node('code', '', command), copyButton(command, label));
+    return wrapper;
+  }
+
+  function connectionLine(value, label) {
+    const line = node('div', 'port-row');
+    line.append(node('code', '', value), copyButton(value, label));
+    return line;
+  }
+
+  function normalizeQuery(value) {
+    return String(value || '').trim().toLowerCase();
+  }
+
+  function matchesQuery(value, query) {
+    return !query || String(value).toLowerCase().includes(query);
+  }
+
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch (error) {
+        // ponytail: fall through to execCommand when clipboard permission is denied.
+      }
+    }
+
+    const area = node('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '0';
+    area.style.left = '-9999px';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    area.setSelectionRange(0, area.value.length);
+    const copied = document.execCommand('copy');
+    area.remove();
+    if (!copied) {
+      throw new Error('Copy failed');
+    }
+  }
+
+  function markCopied(button) {
+    button.textContent = 'Copied';
+    button.classList.add('is-copied');
+    if (copyStatus) {
+      copyStatus.textContent = 'Copied to clipboard.';
+    }
+    clearTimeout(button.copyTimer);
+    button.copyTimer = setTimeout(() => {
+      button.textContent = 'Copy';
+      button.classList.remove('is-copied');
+    }, 1500);
   }
 
   function stateLabel(state) {
@@ -139,15 +234,23 @@
     return '—';
   }
 
-  function servicePorts(data, name) {
+  function renderPortCell(data, name) {
     const ports = (data.ports || []).filter((port) => port.service === name);
-    if (ports.length) {
-      return ports.map((port) => port.port).join(', ');
+    const cell = node('td', 'cell-mono');
+    if (!ports.length) {
+      cell.textContent = name === 'dashboard' || /^php8[2-5]$/.test(name) ? 'internal' : '—';
+      return cell;
     }
-    if (name === 'dashboard' || /^php8[2-5]$/.test(name)) {
-      return 'internal';
-    }
-    return '—';
+
+    const list = node('div', 'port-list');
+    ports.forEach((port) => {
+      const target = `127.0.0.1:${port.port}`;
+      const line = connectionLine(target, `Copy connection ${target} for ${labelForService(name)}`);
+      line.firstChild.title = `${target} -> container ${port.container_port}`;
+      list.append(line);
+    });
+    cell.append(list);
+    return cell;
   }
 
   function serviceLink(data, name) {
@@ -192,6 +295,9 @@
       return state === 'up'
         ? actionLink('#php', 'Runtime', 'Open PHP runtime details', false)
         : unavailable(state);
+    }
+    if (state === 'not enabled' && startCommands[name]) {
+      return commandBlock(startCommands[name], `Copy start command for ${labelForService(name)}`);
     }
     if (name === 'redis' || name === 'valkey') {
       return node('span', 'muted', state === 'up' ? 'No web UI' : stateLabel(state));
@@ -430,14 +536,7 @@
       statusCell.append(statusBadge(service.state));
 
       const versionCell = node('td', 'cell-mono', serviceVersion(data, service.name));
-
-      const portCell = node('td', 'cell-mono', servicePorts(data, service.name));
-      const ports = (data.ports || []).filter((port) => port.service === service.name);
-      if (ports.length) {
-        portCell.title = ports
-          .map((port) => `127.0.0.1:${port.port} -> ${port.container_port}`)
-          .join('\n');
-      }
+      const portCell = renderPortCell(data, service.name);
 
       const actionCell = node('td');
       actionCell.append(serviceAction(data, service.name));
@@ -524,7 +623,21 @@
             'cell-mono',
             server.version && server.version !== 'unknown' ? server.version : '—'
           ),
-          node('td', 'cell-mono', server.port ?? '—'),
+          (() => {
+            const cell = node('td', 'cell-mono');
+            if (server.port) {
+              const target = `127.0.0.1:${server.port}`;
+              cell.append(
+                connectionLine(
+                  target,
+                  `Copy ${labelForService(server.service)} connection ${target}`
+                )
+              );
+            } else {
+              cell.textContent = '—';
+            }
+            return cell;
+          })(),
           countCell
         );
         return row;
@@ -555,7 +668,12 @@
         cell.textContent = 'Database inventory is unavailable while the servers are down.';
       } else {
         cell.append(document.createTextNode('No databases found. Create one with '));
-        cell.append(node('code', '', './bin/mastery db create mysql80 shop'));
+        cell.append(
+          inlineCommand(
+            './bin/mastery db create mysql80 shop',
+            'Copy database create command'
+          )
+        );
         cell.append(document.createTextNode('.'));
       }
       row.append(cell);
@@ -563,8 +681,34 @@
       return;
     }
 
+    const query = normalizeQuery(searchState.databases);
+    const visibleRows = query
+      ? rows.filter(({ database, server }) =>
+          matchesQuery(
+            [
+              database.name,
+              labelForService(server.service),
+              server.service,
+              formatBytes(database.size_bytes),
+              database.system ? 'system' : 'application',
+            ].join(' '),
+            query
+          )
+        )
+      : rows;
+
+    if (!visibleRows.length) {
+      const row = node('tr');
+      const cell = node('td', 'empty');
+      cell.colSpan = 4;
+      cell.textContent = `No databases match "${searchState.databases.trim()}".`;
+      row.append(cell);
+      inventoryBody.replaceChildren(row);
+      return;
+    }
+
     inventoryBody.replaceChildren(
-      ...rows.map(({ database, server }) => {
+      ...visibleRows.map(({ database, server }) => {
         const row = node('tr');
         row.append(
           node('td', 'cell-mono', database.name),
@@ -595,8 +739,39 @@
       const cell = node('td', 'empty');
       cell.colSpan = 4;
       cell.append(document.createTextNode('No sites yet. Add one with '));
-      cell.append(node('code', '', './masterystack site add <domain> <type> [php] [folder]'));
+      cell.append(
+        inlineCommand(
+          './masterystack site add <domain> <type> [php] [folder]',
+          'Copy site add command'
+        )
+      );
       cell.append(document.createTextNode('.'));
+      row.append(cell);
+      body.replaceChildren(row);
+      return;
+    }
+
+    const query = normalizeQuery(searchState.sites);
+    const visibleVhosts = query
+      ? vhosts.filter((vhost) =>
+          matchesQuery(
+            [
+              vhost.domain,
+              ...(Array.isArray(vhost.domains) ? vhost.domains : []),
+              vhost.root,
+              vhost.php,
+              vhost.file,
+            ].join(' '),
+            query
+          )
+        )
+      : vhosts;
+
+    if (!visibleVhosts.length) {
+      const row = node('tr');
+      const cell = node('td', 'empty');
+      cell.colSpan = 4;
+      cell.textContent = `No sites match "${searchState.sites.trim()}".`;
       row.append(cell);
       body.replaceChildren(row);
       return;
@@ -607,7 +782,7 @@
       80;
 
     body.replaceChildren(
-      ...vhosts.map((vhost) => {
+      ...visibleVhosts.map((vhost) => {
         const row = node('tr');
         const domainCell = node('td');
         const domain = node('a', 'site-domain', vhost.domain);
@@ -758,8 +933,17 @@
     refresh.textContent = busy ? 'Refreshing…' : 'Refresh';
   }
 
-  async function load() {
-    setBusy(true);
+  async function load({ manual = true } = {}) {
+    if (loading) {
+      return;
+    }
+    loading = true;
+    if (manual) {
+      setBusy(true);
+    } else {
+      main.setAttribute('aria-busy', 'true');
+    }
+
     try {
       const response = await fetch('dashboard.php', {
         cache: 'no-store',
@@ -779,7 +963,12 @@
         main.setAttribute('aria-busy', 'false');
       }
     } finally {
-      setBusy(false);
+      loading = false;
+      if (manual) {
+        setBusy(false);
+      } else {
+        main.setAttribute('aria-busy', 'false');
+      }
     }
   }
 
@@ -860,13 +1049,63 @@
     });
   }
 
+  function initCopy() {
+    document.addEventListener('click', async (event) => {
+      const target = event.target instanceof Element ? event.target.closest('[data-copy]') : null;
+      if (!target) {
+        return;
+      }
+      event.preventDefault();
+      try {
+        await copyText(target.dataset.copy || '');
+        markCopied(target);
+      } catch (error) {
+        if (copyStatus) {
+          copyStatus.textContent = 'Copy failed.';
+        }
+      }
+    });
+  }
+
+  function initSearch() {
+    document.querySelectorAll('[data-search]').forEach((input) => {
+      input.addEventListener('input', () => {
+        const key = input.dataset.search;
+        if (!(key in searchState)) {
+          return;
+        }
+        searchState[key] = input.value;
+        if (!currentData) {
+          return;
+        }
+        if (key === 'sites') {
+          renderSites(currentData);
+        } else if (key === 'databases') {
+          renderDatabases(currentData);
+        }
+      });
+    });
+  }
+
   function init() {
     initTheme();
-    refresh.addEventListener('click', load);
+    initCopy();
+    initSearch();
+    refresh.addEventListener('click', () => load());
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
     navLinks.forEach((link) => {
       link.addEventListener('click', () => setActiveSection(link.hash.slice(1)));
+    });
+    window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        load({ manual: false });
+      }
+    }, REFRESH_MS);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        load({ manual: false });
+      }
     });
     updateActiveSection();
     load();

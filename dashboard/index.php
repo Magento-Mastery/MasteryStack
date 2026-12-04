@@ -73,6 +73,7 @@ header('Cache-Control: no-store');
 
     <main class="main" id="main" tabindex="-1" aria-busy="true">
       <div class="notice" id="notice" role="status" hidden></div>
+      <span class="sr-only" id="copy-status" role="status" aria-live="polite"></span>
 
       <section class="section section-overview" id="overview" aria-labelledby="overview-title">
         <div class="section-head">
@@ -80,7 +81,7 @@ header('Cache-Control: no-store');
             <h1 id="overview-title">Overview</h1>
             <p class="section-lead">Live status for the local stack. Every refresh probes the allowlisted services.</p>
           </div>
-          <span class="live-indicator"><span class="live-dot" aria-hidden="true"></span>Local</span>
+          <span class="live-indicator" title="Statuses refresh every 15 seconds"><span class="live-dot" aria-hidden="true"></span>Live · 15s</span>
         </div>
 
         <dl class="summary" aria-label="Stack summary">
@@ -203,6 +204,12 @@ header('Cache-Control: no-store');
             <h2 id="databases-title">Databases</h2>
             <p class="section-lead">Server status and application database sizes from <code>information_schema</code>.</p>
           </div>
+          <div class="section-tools">
+            <label class="search">
+              <span class="sr-only">Filter databases</span>
+              <input class="search-input" type="search" placeholder="Filter databases" data-search="databases" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Database servers table">
           <table class="table">
@@ -244,6 +251,12 @@ header('Cache-Control: no-store');
           <div>
             <h2 id="sites-title">Sites</h2>
             <p class="section-lead">Virtual hosts generated in <code>config/nginx/conf.d</code>, read-only from the dashboard service.</p>
+          </div>
+          <div class="section-tools">
+            <label class="search">
+              <span class="sr-only">Filter sites</span>
+              <input class="search-input" type="search" placeholder="Filter sites" data-search="sites" autocomplete="off" spellcheck="false">
+            </label>
           </div>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Virtual hosts table">

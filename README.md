@@ -19,6 +19,7 @@
   <a href="#why-masterystack">Why MasteryStack</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#service-urls">Services</a> ·
+  <a href="#dashboard">Dashboard</a> ·
   <a href="#php-version-management">PHP versions</a> ·
   <a href="#magento-2-compatibility">Magento</a> ·
   <a href="#troubleshooting">Troubleshooting</a> ·
@@ -37,6 +38,16 @@ Stop rebuilding the same local PHP stack for every project. MasteryStack gives y
 - **Developer ownership.** PHP-FPM runs as your host UID/GID, so files in `data/` stay yours.
 - **Fast to reset, safe to share.** Projects live in `data/`, databases and search indexes live in named volumes, and secrets live in a gitignored `.env`.
 - **Optional by default.** Search, Redis, RabbitMQ, Valkey, MailHog, and Node tooling stay stopped until you ask for them.
+
+## Dashboard
+
+`http://localhost` serves a read-only console for the stack. It refreshes service health every 15 seconds while visible, includes a manual refresh button, filters sites and databases, copies connection details and CLI commands, and shows the exact Docker Compose command for any optional service you have not enabled. The page only displays commands; it never executes them.
+
+<p align="center">
+  <img src="docs/images/dashboard.png" alt="MasteryStack dashboard showing service health, services, PHP runtime, databases, and sites" width="960">
+</p>
+
+See [docs/dashboard.md](docs/dashboard.md) for data sources, security boundaries, and verification.
 
 ## Screenshots
 

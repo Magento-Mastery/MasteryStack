@@ -4,6 +4,8 @@ This document describes the read-only status page at `http://localhost` for the
 local MasteryStack: its data sources, nginx integration, security boundary, and
 verification steps.
 
+<img src="images/dashboard.png" alt="MasteryStack dashboard showing service health, services, PHP runtime, databases, and sites" width="960">
+
 ## Goals
 
 - Serve a default page at `http://localhost` (or `http://localhost:${HTTP_PORT}`).
@@ -233,6 +235,8 @@ credentials.
   `MYSQL_ROOT_PASSWORD`; site PHP services and optional service passwords are
   never passed.
 - Passwords, tokens, DSNs, and exception text never enter the JSON.
+- Disabled service start commands are static strings derived from the service
+  inventory. The browser can display or copy them, but never executes them.
 - The dashboard tree and generated nginx configs are mounted read-only.
 - The page has no write actions, no file browser, no arbitrary command runner,
   and no CORS or external requests.
@@ -250,6 +254,9 @@ credentials.
 5. Render the JSON data in the page UI. Done.
 6. Add a README link to `http://localhost`. Done.
 7. Add the dashboard check to the release checklist. Done.
+8. Add 15-second auto-refresh, manual refresh, local site/database search,
+   copy actions, and display-only start commands. Done.
+9. Add a real dashboard screenshot using demo data. Done.
 
 Edit nginx templates only; never commit generated `conf.d` output. Keep
 generated site vhosts matching their own domains before the default server.
@@ -278,6 +285,7 @@ generated site vhosts matching their own domains before the default server.
 
 - Editing files, databases, containers, or services from the browser.
 - Authentication. The page is local-only and read-only.
-- Auto-refresh without a CLI run. The page shows the snapshot age instead.
+- Changing the refresh interval from the UI. Auto-refresh is fixed at 15
+  seconds and pauses while the page is hidden.
 - Production hosting. The dashboard follows the local-development security
   model in `SECURITY.md`.

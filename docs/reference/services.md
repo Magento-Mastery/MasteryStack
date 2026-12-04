@@ -4,6 +4,7 @@
 |---|---|---|---|---|---|
 | nginx | web | core | `127.0.0.1:80` | 80 | Generated vhosts in `config/nginx/conf.d` |
 | php82–php85 | PHP-FPM | core | — | 9000 | Per-version config and limits |
+| dashboard | PHP-FPM | core | via nginx | 9000 | Read-only status page and JSON endpoint for unmatched hosts |
 | mysql80 | database | core | `127.0.0.1:3380` | 3306 | Default database, persistent volume |
 | mysql84 | database | core | `127.0.0.1:3384` | 3306 | MySQL 8.4 for newer apps |
 | mailpit | email | core | `127.0.0.1:8025` / `127.0.0.1:1025` | 8025 / 1025 | Default SMTP catcher |

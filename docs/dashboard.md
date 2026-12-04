@@ -1,22 +1,22 @@
-# Default dashboard plan
+# Default dashboard
 
-This document plans a read-only status page at `http://localhost` for the local
-MasteryStack. It describes the data sources, the nginx integration, the security
-boundary, and the verification steps. It does not add feature code.
+This document describes the read-only status page at `http://localhost` for the
+local MasteryStack: its data sources, nginx integration, security boundary, and
+verification steps.
 
 ## Goals
 
 - Serve a default page at `http://localhost` (or `http://localhost:${HTTP_PORT}`).
 - Show stack data without reading `.env` or displaying credentials.
 - Keep every published port on `127.0.0.1`.
-- Keep the existing nginx default server and every generated vhost working.
+- Keep every generated site vhost working while the dashboard handles unmatched hosts.
 - Use plain PHP, HTML, CSS, and vanilla JavaScript. No package manager, build
   step, CDN, or external asset.
 - Do not mount the Docker socket into nginx or any PHP container.
 
-## Nginx behavior today
+## Nginx behavior
 
-`config/nginx/templates/00-common.conf.tpl` renders
+Before the dashboard, `config/nginx/templates/00-common.conf.tpl` rendered
 `config/nginx/conf.d/00-common.conf` with:
 
 ```nginx
@@ -52,20 +52,21 @@ File and mount layout:
 | Path | Purpose |
 |---|---|
 | `dashboard/index.php` | Server-rendered dashboard shell |
-| `dashboard/dashboard.php` | Returns the sanitized JSON payload for refresh |
-| `dashboard/assets/dashboard.css` | Local styles |
-| `dashboard/assets/dashboard.js` | Local refresh and rendering logic |
-| `data/.masterystack/dashboard.json` | Generated, sanitized snapshot (gitignored) |
-| `scripts/dashboard-data.sh` | Host-side collector; writes the snapshot |
+| `dashboard/dashboard.php` | JSON status endpoint (`Cache-Control: no-store`) |
+| `dashboard/collectors.php` | Allowlisted probes and read-only parsers |
+| `dashboard/assets/dashboard.css` | Local styles (pending UI) |
+| `dashboard/assets/dashboard.js` | Local refresh and rendering logic (pending UI) |
 
 Mount `./dashboard` read-only at `/var/www-dashboard` in nginx and in the
-PHP service selected for the dashboard. Reuse the core `php83` service so no new
-container is introduced, and keep the PHP-FPM upstream fixed at `php83:9000`.
-The dashboard vhost uses:
+dedicated `dashboard` service. Mount `./config/nginx/conf.d` read-only at
+`/var/www-dashboard-nginx` in the `dashboard` service for virtual-host
+discovery. The dashboard service uses the same PHP 8.3 image as `php83` but is
+isolated so site PHP never receives dashboard environment variables. The
+dashboard vhost uses:
 
 ```nginx
 root /var/www-dashboard;
-set $php php83:9000;
+set $php dashboard:9000;
 ```
 
 If `HTTP_PORT` is not `80`, the canonical URL becomes
@@ -74,133 +75,125 @@ If `HTTP_PORT` is not `80`, the canonical URL becomes
 `http://127.0.0.1:${HTTP_PORT}` as the fallback where `localhost` resolves to
 IPv6 first.
 
+Only the `dashboard` service receives the extra dashboard variables:
+`MYSQL_ROOT_PASSWORD` for the database inventory and the `DASHBOARD_*_PORT`
+values used to report host ports and tool URLs. Site PHP services receive
+neither. No `.env` file is mounted and no Docker socket is exposed.
+
 ## Data collection boundary
 
-The browser must never talk to Docker. A host-side collector runs with the
-user's existing Docker access, reads the stack, writes one sanitized JSON file,
-and the dashboard page reads only that file. This keeps the Docker socket out of
-nginx and PHP.
+`dashboard.php` runs PHP collectors on each request. They make fixed,
+allowlisted TCP/HTTP probes and read generated nginx configs read-only. They do
+not read Docker, mount the Docker socket, or read `.env`, and they never return
+credentials.
 
 The collector must never:
 
 - copy `.env` or any environment value into the output
-- write `docker compose config` output verbatim
 - include service `environment`, `command`, `healthcheck.test`, labels, or
   resolved passwords
 - include database passwords, DSNs, tokens, or private paths
+- surface raw exception text or stack traces
 
-The collector should build a whitelist object. It must not serialize arbitrary
-Compose fields. Write atomically with `umask 077`, a temporary file, and `mv`,
-then set mode `600`. `data/` is already gitignored.
-
-Suggested command surface:
-
-```bash
-./masterystack dashboard refresh   # collect now and rewrite the snapshot
-./masterystack status              # also refreshes best-effort
-```
-
-`start`, `stop`, `restart`, `site add`, `site rm`, `search`, and `optional`
-should refresh best-effort after the action, never blocking or failing the
-primary command. A dashboard opened without a snapshot shows a clear
-"run ./masterystack dashboard refresh" message instead of an error.
+Database names and sizes use a short PDO connection to `mysql80` and `mysql84`
+only when the TCP probe says the server is up. Authentication or query failures
+return `unknown`, never exception text or credentials. The collector builds a
+whitelist object; it does not serialize arbitrary Compose or Docker data.
 
 ## Data items and sources
 
 | Dashboard item | Source | Display rule |
 |---|---|---|
-| Stack version | `git describe --tags --always` on the host; fallback to the newest released heading in `CHANGELOG.md` | Version string only; label dirty checkouts |
-| Configured services | `docker compose ... config --format json`, `services` keys and `profiles` | Service name and profile only |
-| Service status and health | `docker compose ... ps --format json` (`State`, `Health`) | `running`, `exited`, `not started`, `healthy`, `unhealthy`, or `n/a` |
-| Service image / version | Compose `services.<name>.image`; where available, a read-only `exec` version probe | Fall back to the image tag when the service is stopped |
-| Host ports | Compose resolved `ports` and `docker compose ps` `Publishers` | Show host address and port; verify the address is `127.0.0.1` |
-| PHP versions | Compose service keys `php82`–`php85` and build arguments; `php -v` via `docker compose exec` | One row per version; service name and short version |
-| PHP extensions | `docker compose exec -T <php-service> php -m` | Sorted, de-duplicated extension list |
-| MySQL versions | Compose image tags; `mysql --version` via `docker compose exec` | One row per server; image tag when stopped |
-| MySQL databases | `SHOW DATABASES` via `docker compose exec`, authenticated from the host environment | Database names only; mark system schemas; never include credentials |
-| Virtual hosts | Generated `config/nginx/conf.d/*.conf`: `server_name`, `root`, and `set $php` | Skip `00-common.conf` and the dashboard vhost; show domain, project root, PHP upstream |
-| Mailpit link | Resolved `MAILPIT_HTTP_PORT` from Compose | Link to `http://127.0.0.1:<port>` |
-| phpMyAdmin link | Resolved `PHPMYADMIN_PORT` from Compose | Link to `http://127.0.0.1:<port>` |
-| Portainer link | Resolved `PORTAINER_PORT` from Compose | Link to `https://127.0.0.1:<port>` |
-| OpenSearch and Dashboards | Compose `opensearch` profile, `OS_PORT`, `OS_DASHBOARDS_PORT`, and container state | Show state and links even when stopped |
-| Elasticsearch and Kibana | Compose `elasticsearch` profile, `ES_PORT`, `KIBANA_PORT`, and container state | Show state and links even when stopped |
-| Redis | Compose `redis` profile, `REDIS_PORT`, container state | No password, no connection string with credentials |
-| Valkey | Compose `valkey` profile, `VALKEY_PORT`, container state | No password |
-| RabbitMQ | Compose `rabbitmq` profile, `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT`, container state | No user or password; management link only |
-| MailHog | Compose `mailhog` profile, `MAILHOG_HTTP_PORT`, container state | UI link only |
-| Node tooling | Compose `node` profile, `NODE_PORT`, container state | Mark the dev-server URL as available only while a `./bin/mastery node ... dev` run is active |
+| Service health | Parallel TCP/HTTP probes with 0.5-0.8 second timeouts | `up`, `down`, `not enabled`, or `unknown` |
+| PHP version | `PHP_VERSION` in the running `dashboard` container | Short version |
+| PHP extensions | `get_loaded_extensions()` | Sorted, de-duplicated list |
+| PHP limits | `ini_get()` for memory, execution, input, and upload limits | Key limits only |
+| Nginx version | FastCGI `SERVER_SOFTWARE` | Version only |
+| MySQL versions | `SELECT VERSION()` over PDO when reachable | `unknown` when down or authentication fails |
+| MySQL databases | `information_schema.schemata` and table sizes | Name, size in bytes, system-schema flag |
+| Virtual hosts | Generated `config/nginx/conf.d/*.conf` | Skip `00-common.conf`; domain, root, PHP version |
+| Published ports | `DASHBOARD_*_PORT` variables passed to `dashboard` | Host `127.0.0.1` and container port |
+| Tool links | The same port variables | Local URLs only; no credentials |
 
-Configured services and profiles come from Compose, so optional services appear
-even when they have never been started. Running state comes from
-`docker compose ps`. This lets the page distinguish "not started" from "started
-and stopped".
+Core probes cover `nginx` on 80, `dashboard` on 9000, `php82`-`php85` on 9000,
+MySQL on 3306, Mailpit on 8025, phpMyAdmin on 80, and Portainer on 9443.
+Optional probes cover MailHog, Node, Redis, RabbitMQ management on 15672,
+Valkey, OpenSearch, Elasticsearch, and their dashboards.
 
-## Snapshot shape
+DNS failure marks a core service `down` and an optional service `not enabled`.
+Connection failures are `down`; a connection that succeeds but produces no
+health response is `unknown`.
 
-The JSON contract is intentionally small and public:
+## JSON shape
+
+The endpoint returns this contract. `mysql[].databases` and `vhosts` are `null`
+when the collector cannot determine them.
 
 ```json
 {
-  "generated_at": "2026-12-04T12:00:00Z",
-  "stack_version": "1.0.0",
-  "services": [
-    {
-      "name": "nginx",
-      "image": "nginx:1.30.8-alpine",
-      "version": "1.30.8",
-      "state": "running",
-      "health": "n/a",
-      "profiles": [],
-      "ports": [{"host": "127.0.0.1", "port": 80}]
-    }
-  ],
+  "generated_at": "2026-12-04T12:00:00+00:00",
   "php": [
     {
-      "service": "php83",
+      "service": "dashboard",
       "version": "8.3.37",
-      "extensions": ["bcmath", "gd", "intl"]
+      "extensions": ["bcmath", "curl", "pdo_mysql"],
+      "limits": {
+        "memory_limit": "2G",
+        "max_execution_time": "600",
+        "max_input_time": "60",
+        "upload_max_filesize": "2M",
+        "post_max_size": "8M",
+        "max_input_vars": "1000"
+      }
     }
+  ],
+  "nginx": {"version": "1.30.8"},
+  "services": [
+    {"name": "nginx", "kind": "core", "state": "up"},
+    {"name": "dashboard", "kind": "core", "state": "up"},
+    {"name": "redis", "kind": "optional", "profile": "redis", "state": "not enabled"}
   ],
   "mysql": [
     {
-      "service": "mysql84",
-      "version": "8.4.13",
-      "port": 3384,
-      "databases": ["app", "information_schema", "mysql"]
+      "service": "mysql80",
+      "port": 3380,
+      "state": "up",
+      "version": "8.0.46",
+      "databases": [
+        {"name": "app", "size_bytes": 16384, "system": false},
+        {"name": "information_schema", "size_bytes": 0, "system": true}
+      ]
     }
   ],
   "vhosts": [
     {
       "domain": "shop.test",
+      "domains": ["shop.test"],
       "root": "/var/www/shop/pub",
       "php": "8.3",
-      "type": "magento"
+      "file": "shop.test.conf"
     }
   ],
+  "ports": [
+    {"service": "nginx", "host": "127.0.0.1", "port": 80, "container_port": 80}
+  ],
   "links": {
+    "dashboard": "http://127.0.0.1:80",
     "mailpit": "http://127.0.0.1:8025",
-    "phpmyadmin": "http://127.0.0.1:8080",
-    "portainer": "https://127.0.0.1:9443"
-  },
-  "optional": [
-    {"name": "redis", "profile": "redis", "state": "stopped", "port": 6379}
-  ]
+    "phpmyadmin": "http://127.0.0.1:8080"
+  }
 }
 ```
 
-The PHP layer validates the file exists, decodes it, and only renders fields it
-knows. It does not execute shell commands, inspect Docker, or open `.env`.
+The PHP layer only renders fields it knows. It does not execute shell commands,
+inspect Docker, or open `.env`.
 
 ## Status freshness
 
-The snapshot is a point-in-time view. To avoid showing stale Docker state, the
-page also performs short, allowlisted TCP probes from PHP to internal service
-names and ports with a 0.5–1 second timeout. Probes are informational:
-`reachable` or `no response`. The page shows both `generated_at` and the probe
-result so a stopped container is not confused with an old snapshot.
-
-Do not add a web-triggered collector endpoint. That would put Docker access
-behind a browser request. Use the CLI for collection.
+Every request performs live probes. There is no snapshot to go stale. Probes
+run in parallel and are capped at 800 milliseconds. MySQL queries run only after
+a successful TCP probe and use a one-second PDO timeout. A stack with stopped
+services returns in milliseconds and never reveals raw errors.
 
 ## Optional live probes
 
@@ -208,47 +201,47 @@ Fixed allowlist, no user input:
 
 | Target | Probe |
 |---|---|
+| `nginx` | TCP 80 |
+| `dashboard`, `php82`, `php83`, `php84`, `php85` | TCP 9000 |
 | `mysql80`, `mysql84` | TCP 3306 |
-| `mailpit` | TCP 1025 and HTTP 8025 |
-| `redis` | TCP 6379 |
-| `valkey` | TCP 6379 |
-| `rabbitmq` | TCP 5672 and HTTP 15672 |
-| `opensearch` | HTTP 9200 |
-| `elasticsearch` | HTTP 9200 |
+| `mailpit` | HTTP 8025 `/livez` |
+| `mailhog` | HTTP 8025 |
 | `phpmyadmin` | HTTP 80 |
 | `portainer` | TCP 9443 |
 | `node` | TCP 5173 |
+| `redis`, `valkey` | TCP 6379 |
+| `rabbitmq` | HTTP 15672 |
+| `opensearch`, `elasticsearch` | HTTP 9200 `/_cluster/health` |
+| `opensearch-dashboards`, `kibana` | HTTP 5601 `/api/status` |
 
-Probes must fail closed and never surface raw exception text, stack traces, or
+Probes fail closed and never surface raw exception text, stack traces, or
 credentials.
 
 ## Security constraints
 
 - No Docker socket mount in nginx or any PHP service.
 - No `.env` file mounted into nginx or the dashboard PHP tree.
-- The collector strips values it does not need; passwords never enter the JSON.
-- The snapshot is mode `600`, written atomically, and stays under `data/`
-  (already gitignored).
-- The dashboard tree is mounted read-only.
+- Only the `dashboard` service receives the dashboard variables, including
+  `MYSQL_ROOT_PASSWORD`; site PHP services and optional service passwords are
+  never passed.
+- Passwords, tokens, DSNs, and exception text never enter the JSON.
+- The dashboard tree and generated nginx configs are mounted read-only.
 - The page has no write actions, no file browser, no arbitrary command runner,
   and no CORS or external requests.
 - Send `Cache-Control: no-store` on HTML and JSON responses.
 - Keep both `nginx` and the dashboard response on `127.0.0.1`; do not widen the
   published address.
-- If a database probe needs authentication, use the host environment for the
-  duration of the collector and never print it. Prefer showing database names
-  from a collector query over storing credentials anywhere.
 
 ## Implementation plan
 
-1. Add `dashboard/` with the PHP shell, CSS, JS, and the JSON endpoint.
-2. Add the dashboard server block to `config/nginx/templates/00-common.conf.tpl`.
-3. Add the read-only `dashboard/` mount to nginx and `php83`.
-4. Add `scripts/dashboard-data.sh` with the whitelist collector.
-5. Add `./masterystack dashboard refresh` and best-effort refresh hooks to the
-   lifecycle commands.
-6. Add a README and installation-guide link to `http://localhost`.
-7. Add the dashboard check to the release checklist.
+1. Serve the dashboard as the nginx default server. Done.
+2. Add `dashboard/index.php` as the page shell. Done.
+3. Add allowlisted PHP collectors and `dashboard/dashboard.php`. Done.
+4. Mount the dashboard and generated nginx configs read-only in the dedicated
+   `dashboard` service. Done.
+5. Render the JSON data in the page UI. Remaining.
+6. Add a README and installation-guide link to `http://localhost`. Remaining.
+7. Add the dashboard check to the release checklist. Remaining.
 
 Edit nginx templates only; never commit generated `conf.d` output. Keep
 generated site vhosts matching their own domains before the default server.
@@ -256,19 +249,22 @@ generated site vhosts matching their own domains before the default server.
 ## Verification
 
 - `docker compose --env-file .env.example -f docker-compose.yml config --quiet`
+- Add `compose/search.yml` and `compose/optional.yml` profiles for the full
+  Compose validation.
 - `docker compose exec nginx nginx -t`
 - `curl -fsS http://localhost/` returns the dashboard HTML.
 - `curl -fsS http://localhost/dashboard.php` returns valid JSON.
 - `curl -fsS -H 'Host: unknown.test' http://127.0.0.1/` returns the dashboard.
 - An existing generated vhost, for example `http://custom.test/`, still works.
-- A changed `HTTP_PORT` works at `http://localhost:<port>/`.
-- Starting and stopping Redis, Valkey, RabbitMQ, MailHog, Node, and search
-  updates the displayed state.
-- The snapshot contains no password, token, DSN, or `.env` key.
-- `stat -c '%a' data/.masterystack/dashboard.json` reports `600`.
-- `docker compose config` shows no `docker.sock` mount on `nginx` or `php83`.
-- `bash -n` and `shellcheck -S warning scripts/dashboard-data.sh` pass.
+- A stopped core service shows `down`; a stopped optional service shows
+  `not enabled`.
+- A stack with MySQL stopped still returns the JSON quickly, with MySQL
+  `version` and `databases` set to `unknown` and `null`.
+- The JSON contains no password, token, DSN, `.env` key, or exception text.
 - `php -l` passes for every dashboard PHP file.
+- `php dashboard/collectors.php` prints `collectors ok` from the CLI.
+- `docker compose config` shows no `docker.sock` mount on `nginx`, `dashboard`,
+  or any `php*` service.
 
 ## Out of scope
 

@@ -14,6 +14,7 @@ flowchart TB
   subgraph Core["Core Compose stack"]
     Nginx[Nginx<br/>vhosts + PHP upstreams]
     PHP[PHP-FPM<br/>php82 / php83 / php84 / php85]
+    Dashboard[Dashboard<br/>status page]
     MySQL[MySQL<br/>mysql80 / mysql84]
     Mailpit[Mailpit<br/>SMTP + UI]
     PMA[phpMyAdmin]
@@ -38,7 +39,9 @@ flowchart TB
   Browser --> Ports --> PMA
   Browser --> Ports --> Portainer
   Nginx --> PHP
+  Nginx --> Dashboard
   Nginx --> Data
+  Dashboard --> MySQL
   PHP --> Data
   PHP --> MySQL
   PHP --> Mailpit
@@ -55,8 +58,9 @@ flowchart TB
 
 | Service | Responsibility | State |
 |---|---|---|
-| `nginx` | One vhost per site, PHP-FPM upstream selection, upload limits, default 404 | `config/nginx/` |
+| `nginx` | One vhost per site, PHP-FPM upstream selection, upload limits, default dashboard | `config/nginx/` |
 | `php82`–`php85` | PHP-FPM workers with Composer, Xdebug, OPcache, and shared extensions | `data/`, images |
+| `dashboard` | Read-only status page, JSON collectors, and default-server UI | `dashboard/`, `config/nginx/conf.d/` |
 | `mysql80`, `mysql84` | MySQL 8.0 and 8.4, root access, `utf8mb4` | named volumes |
 | `mailpit` | SMTP catcher and web UI for local email | in-memory |
 | `phpmyadmin` | Database UI | stateless |
@@ -82,13 +86,14 @@ Search and optional services are never started by `./masterystack start`. Start 
    - WordPress: `/var/www/project`
 4. PHP runs as the host UID/GID and reads/writes the project through `/var/www`.
 5. Application code reaches MySQL, Mailpit, search, Redis, RabbitMQ, or Valkey by Docker service name on the `local` network.
+6. Unmatched hosts are served by the dashboard, which reads generated vhosts and probes services over the `local` network.
 
 ## Networking
 
 - One user-defined network: `local`.
 - Host-published ports bind to `127.0.0.1` by default.
 - Containers resolve each other by service name, for example `mysql80:3306`, `redis:6379`, `mailpit:1025`, `opensearch:9200`.
-- Unknown hostnames return `404` from the default Nginx server block.
+- Unknown hostnames return the dashboard from the default Nginx server block.
 
 ## Persistence
 

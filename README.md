@@ -79,6 +79,7 @@ flowchart LR
 ```
 
 **Request flow:** browser → Nginx vhost (`config/nginx/conf.d/<domain>.conf`) → PHP-FPM service (`php82`–`php85`) → project in `/var/www/<project>`.
+Unmatched hosts are served by the built-in dashboard instead of a `404`.
 
 **Service discovery:** containers talk over the `local` Docker network by service name (`mysql80`, `mysql84`, `redis`, `mailpit`, `opensearch`, `elasticsearch`). See [Architecture overview](docs/architecture/overview.md) for the full component map.
 

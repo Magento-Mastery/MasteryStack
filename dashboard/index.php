@@ -167,9 +167,10 @@ header('Cache-Control: no-store');
         <div class="section-head">
           <div>
             <h2 id="php-title">PHP</h2>
-            <p class="section-lead">Runtime used by the dashboard, with loaded extensions and key limits.</p>
+            <p class="section-lead">Every PHP runtime in the stack, with loaded extensions and key limits. Extensions missing from the selected runtime are marked.</p>
           </div>
         </div>
+        <div class="tabs" role="tablist" aria-label="PHP runtime" data-php-tabs></div>
         <div class="php-grid">
           <section class="panel" aria-labelledby="php-runtime-title">
             <h2 id="php-runtime-title" class="panel-title">Runtime</h2>

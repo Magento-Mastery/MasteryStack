@@ -714,6 +714,101 @@ button {
   color: var(--warn-text);
 }
 
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.tab:hover {
+  border-color: var(--line-strong);
+}
+
+.tab[aria-selected="true"] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.tab-label {
+  font-weight: 550;
+}
+
+.tab .status {
+  padding: 0.1rem 0.35rem;
+  font-size: 0.62rem;
+}
+
+.health-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.health-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.12rem 0.35rem;
+  border: 1px solid var(--neutral-line);
+  border-radius: 0.3rem;
+  background: var(--neutral-bg);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.health-label {
+  color: var(--muted);
+}
+
+.health-value {
+  color: var(--ink);
+}
+
+.health-up {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.health-up .health-value {
+  color: var(--accent);
+}
+
+.health-down {
+  border-color: var(--danger-line);
+  background: var(--danger-bg);
+}
+
+.health-down .health-value {
+  color: var(--danger-text);
+}
+
+.health-unknown {
+  border-color: var(--warn-line);
+  background: var(--warn-bg);
+}
+
+.health-unknown .health-value {
+  color: var(--warn-text);
+}
+
 .action-link {
   font-size: 0.8rem;
   font-weight: 550;
@@ -856,6 +951,12 @@ button {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 0.7rem;
+}
+
+.chip-missing {
+  border-style: dashed;
+  opacity: 0.55;
+  text-decoration: line-through;
 }
 
 .count {

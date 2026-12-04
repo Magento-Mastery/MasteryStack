@@ -17,4 +17,8 @@ pm.max_spare_servers = ${PHP_FPM_MAX_SPARE_SERVERS:-3}
 pm.max_requests = ${PHP_FPM_MAX_REQUESTS:-500}
 INI
 
+# Snapshot the runtime for the dashboard. The shared volume is root-owned, so
+# site applications cannot forge or overwrite this file.
+php /usr/local/bin/mastery-runtime-info.php || true
+
 exec docker-php-entrypoint "$@"

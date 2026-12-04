@@ -91,6 +91,7 @@
   const copyStatus = document.getElementById('copy-status');
 
   let currentData = null;
+  let selectedPhp = null;
   let scrollTicking = false;
   let loading = false;
 
@@ -548,14 +549,45 @@
     body.replaceChildren(...rows);
   }
 
+  function renderPhpTabs(runtimes, selected) {
+    const target = document.querySelector('[data-php-tabs]');
+    if (!target) {
+      return;
+    }
+
+    target.replaceChildren(
+      ...runtimes.map((runtime) => {
+        const tab = node('button', 'tab');
+        tab.type = 'button';
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', runtime.service === selected.service ? 'true' : 'false');
+        tab.append(
+          node('span', 'tab-label', runtime.service === 'dashboard' ? 'Dashboard' : labelForService(runtime.service)),
+          statusBadge(runtime.state)
+        );
+        tab.addEventListener('click', () => {
+          selectedPhp = runtime.service;
+          if (currentData) {
+            renderPhp(currentData);
+          }
+        });
+        return tab;
+      })
+    );
+  }
+
   function renderPhp(data) {
-    const php = data.php?.[0];
+    const runtimes = Array.isArray(data.php) ? data.php : [];
     const runtime = document.querySelector('[data-php-runtime]');
     const limits = document.querySelector('[data-php-limits]');
     const extensions = document.querySelector('[data-extensions]');
     const extensionCount = document.querySelector('[data-extension-count]');
+    const tabs = document.querySelector('[data-php-tabs]');
 
-    if (!php) {
+    if (!runtimes.length) {
+      if (tabs) {
+        tabs.replaceChildren();
+      }
       setFacts(runtime, [{ label: 'Runtime', value: 'unavailable' }]);
       limits.replaceChildren(emptyRow(2, 'PHP runtime is unavailable.'));
       extensions.replaceChildren(node('li', 'empty', 'PHP runtime is unavailable.'));
@@ -563,10 +595,14 @@
       return;
     }
 
+    const php = runtimes.find((entry) => entry.service === selectedPhp) || runtimes[0];
+    selectedPhp = php.service;
+    renderPhpTabs(runtimes, php);
+
     setFacts(runtime, [
-      { label: 'Service', value: php.service || 'dashboard' },
-      { label: 'Version', value: php.version || '—' },
-      { label: 'Extensions', value: String(php.extensions?.length || 0) },
+      { label: 'Service', value: php.service === 'dashboard' ? 'Dashboard' : labelForService(php.service) },
+      { label: 'Version', value: php.version && php.version !== 'unknown' ? php.version : '—' },
+      { label: 'Status', value: stateLabel(php.state) },
       { label: 'Memory limit', value: php.limits?.memory_limit || '—' },
     ]);
 
@@ -579,14 +615,29 @@
     });
     limits.replaceChildren(...(limitRows.length ? limitRows : [emptyRow(2, 'Limits are unavailable.')]));
 
-    const list = php.extensions || [];
-    if (!list.length) {
+    const loaded = new Set(Array.isArray(php.extensions) ? php.extensions : []);
+    const union = [...new Set(runtimes.flatMap((entry) => entry.extensions || []))].sort((a, b) =>
+      a.localeCompare(b)
+    );
+    const missing = union.filter((extension) => !loaded.has(extension));
+
+    if (!union.length) {
       extensions.replaceChildren(node('li', 'empty', 'No extensions reported.'));
       extensionCount.textContent = '';
       return;
     }
-    extensions.replaceChildren(...list.map((extension) => node('li', 'chip', extension)));
-    extensionCount.textContent = `${list.length} loaded`;
+
+    extensions.replaceChildren(
+      ...union.map((extension) => {
+        const isLoaded = loaded.has(extension);
+        const item = node('li', isLoaded ? 'chip' : 'chip chip-missing', extension);
+        if (!isLoaded) {
+          item.title = `Not loaded in ${php.service === 'dashboard' ? 'Dashboard' : labelForService(php.service)}`;
+        }
+        return item;
+      })
+    );
+    extensionCount.textContent = `${loaded.size} loaded · ${missing.length} missing`;
   }
 
   function renderDatabases(data) {

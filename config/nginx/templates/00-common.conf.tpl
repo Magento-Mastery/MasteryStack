@@ -7,9 +7,30 @@ fastcgi_read_timeout __NGINX_FASTCGI_READ_TIMEOUT__;
 fastcgi_connect_timeout __NGINX_FASTCGI_CONNECT_TIMEOUT__;
 server_tokens off;
 
-# Unknown hosts
+# Default dashboard. Named site vhosts still match their own domains first.
 server {
     listen 80 default_server;
-    server_name _;
-    return 404;
+    server_name localhost _;
+
+    set $php dashboard:9000;
+    root /var/www-dashboard;
+    index index.php index.html;
+    charset utf-8;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        try_files $uri =404;
+        fastcgi_pass $php;
+        fastcgi_index index.php;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_read_timeout __NGINX_FASTCGI_READ_TIMEOUT__;
+        fastcgi_connect_timeout __NGINX_FASTCGI_CONNECT_TIMEOUT__;
+    }
+
+    location ~ /\.(?!well-known).* { deny all; }
 }

@@ -3,10 +3,11 @@
 ## Repo shape
 
 - MasteryStack is a Docker Compose local dev stack: nginx, PHP-FPM 8.2-8.5, MySQL 8.0/8.4, Mailpit, phpMyAdmin, Portainer, plus optional search/cache/messaging/node.
+- Dashboard: read-only console at `http://localhost`, served by the dedicated `dashboard` PHP service as nginx's default server. Local PHP/CSS/JS, no build step; 15-second client refresh while visible, manual refresh, local site/database search, and copy-only connection/CLI commands. Displayed commands are never executed.
 - No package manager, lint, typecheck, or codegen. The executable checks are Compose validation, shell syntax, ShellCheck, and the integration suite.
 - Core: `docker-compose.yml`. Search: `compose/search.yml` (profiles `opensearch`, `elasticsearch`). Optional: `compose/optional.yml` (profiles `redis`, `rabbitmq`, `valkey`). `mailhog` and `node` are profiles in the core file, not `optional.yml`.
 - Compose project name is `mastery-stack`. Project files live in `data/`, dumps in `dump/`, databases/search use named volumes.
-- Brand assets live in `brand/`; visual and documentation conventions are in `docs/brand.md`. `docs/images/header.png` is a raster export of `brand/masterystack-header.svg`.
+- Brand assets live in `brand/`; visual and documentation conventions are in `docs/brand.md`. `docs/images/header.png` is a raster export of `brand/masterystack-header.svg`; `docs/images/dashboard.png` is a real dashboard screenshot using demo data.
 
 ## Entrypoints
 
@@ -36,6 +37,7 @@
 - Optional: add `-f compose/optional.yml --profile redis --profile rabbitmq --profile valkey --profile mailhog --profile node`
 - Shell syntax: `bash -n masterystack bin/mastery bin/dev install.sh start.sh stop.sh scripts/*.sh tests/integration/run.sh tests/integration/lib/common.sh`
 - ShellCheck: `shellcheck -S warning masterystack bin/mastery bin/dev scripts/*.sh install.sh start.sh stop.sh tests/integration/run.sh tests/integration/lib/common.sh` and `shellcheck -s sh config/php/docker-entrypoint.sh`.
+- Dashboard: `node --check dashboard/assets/dashboard.js`; `php -l dashboard/index.php dashboard/dashboard.php dashboard/collectors.php` (use the PHP 8.3 image if the host has no PHP).
 - CI validates Compose and ShellCheck, then builds the pinned PHP 8.2-8.5 and both search images. It does not run integration tests.
 - Integration: `./tests/integration/run.sh smoke php mysql nginx` (or specific targets). It is heavy and creates an isolated Compose project. It uses an isolated env file, anchored port lookups, and `SKIP_HOSTS=1`.
 - Do not run `docker compose down -v` or remove named volumes unless the user explicitly asks; it deletes database/search data.

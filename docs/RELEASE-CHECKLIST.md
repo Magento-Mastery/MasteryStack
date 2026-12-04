@@ -36,6 +36,7 @@ GitHub release until the maintainer explicitly approves.
 ## Documentation
 
 - [ ] README quick start and service URLs match the Compose files
+- [ ] `http://localhost` dashboard loads and reports service state
 - [ ] Installation guide matches the CLI
 - [ ] Upgrade instructions and known limitations are current
 - [ ] Release notes are written in `docs/releases/`

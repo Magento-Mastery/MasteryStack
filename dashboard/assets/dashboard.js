@@ -202,6 +202,32 @@
     return badge;
   }
 
+  function healthChip(label, state, value, detail) {
+    const key = String(state || 'unknown').replace(/\s+/g, '-');
+    const known = ['up', 'down', 'not-enabled', 'unknown'].includes(key) ? key : 'unknown';
+    const chip = node('span', `health-chip health-${known}`);
+    chip.append(node('span', 'health-label', label));
+    chip.append(node('span', 'health-value', value || stateLabel(state)));
+    chip.title = `${label}: ${stateLabel(state)}${detail ? ` — ${detail}` : ''}`;
+    return chip;
+  }
+
+  function renderSiteHealth(health) {
+    const wrap = node('div', 'health-list');
+    const respond = health?.responds || {};
+    const httpState = respond.state || 'unknown';
+    wrap.append(healthChip('HTTP', httpState, respond.code ? `HTTP ${respond.code}` : null));
+
+    const phpState = health?.php || 'unknown';
+    wrap.append(healthChip('PHP', phpState, null, health?.php_service ? labelForService(health.php_service) : null));
+
+    if (health?.root_exists === false) {
+      wrap.append(healthChip('Root', 'down', 'missing'));
+    }
+
+    return wrap;
+  }
+
   function labelForService(name) {
     if (serviceLabels[name]) {
       return serviceLabels[name];
@@ -781,14 +807,14 @@
     const vhosts = Array.isArray(data.vhosts) ? data.vhosts : null;
 
     if (vhosts === null) {
-      body.replaceChildren(emptyRow(4, 'Generated vhosts are not mounted.'));
+      body.replaceChildren(emptyRow(5, 'Generated vhosts are not mounted.'));
       return;
     }
 
     if (!vhosts.length) {
       const row = node('tr');
       const cell = node('td', 'empty');
-      cell.colSpan = 4;
+      cell.colSpan = 5;
       cell.append(document.createTextNode('No sites yet. Add one with '));
       cell.append(
         inlineCommand(
@@ -821,7 +847,7 @@
     if (!visibleVhosts.length) {
       const row = node('tr');
       const cell = node('td', 'empty');
-      cell.colSpan = 4;
+      cell.colSpan = 5;
       cell.textContent = `No sites match "${searchState.sites.trim()}".`;
       row.append(cell);
       body.replaceChildren(row);
@@ -853,6 +879,11 @@
           domainCell,
           node('td', 'cell-mono cell-muted', vhost.root || '—'),
           node('td', 'cell-mono', vhost.php || '—'),
+          (() => {
+            const cell = node('td');
+            cell.append(renderSiteHealth(vhost.health));
+            return cell;
+          })(),
           (() => {
             const cell = node('td');
             cell.append(action);

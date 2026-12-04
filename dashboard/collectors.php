@@ -2,6 +2,16 @@
 declare(strict_types=1);
 
 const DASHBOARD_NGINX_CONF_DIR = '/var/www-dashboard-nginx';
+const DASHBOARD_PHP_RUNTIME_DIR = '/run/masterystack';
+const DASHBOARD_DATA_DIR = '/var/www';
+const DASHBOARD_PHP_LIMITS = [
+    'memory_limit',
+    'max_execution_time',
+    'max_input_time',
+    'upload_max_filesize',
+    'post_max_size',
+    'max_input_vars',
+];
 
 function dashboard_env_port(string $key, int $default): int
 {
@@ -153,6 +163,7 @@ function dashboard_php(): array
 
     return [
         'service' => 'dashboard',
+        'state' => 'up',
         'version' => PHP_VERSION,
         'extensions' => $extensions,
         'limits' => [
@@ -164,6 +175,64 @@ function dashboard_php(): array
             'max_input_vars' => ini_get('max_input_vars'),
         ],
     ];
+}
+
+function dashboard_php_runtime_parse(string $raw): ?array
+{
+    try {
+        $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+    } catch (Throwable) {
+        return null;
+    }
+    if (!is_array($data)) {
+        return null;
+    }
+
+    $extensions = array_values(array_filter($data['extensions'] ?? [], 'is_string'));
+    sort($extensions, SORT_STRING | SORT_FLAG_CASE);
+
+    $limits = [];
+    foreach (DASHBOARD_PHP_LIMITS as $key) {
+        if (isset($data['limits'][$key]) && is_string($data['limits'][$key])) {
+            $limits[$key] = $data['limits'][$key];
+        }
+    }
+
+    return [
+        'version' => is_string($data['version'] ?? null) ? $data['version'] : 'unknown',
+        'extensions' => $extensions,
+        'limits' => $limits,
+    ];
+}
+
+function dashboard_php_runtime_snapshot(string $version): ?array
+{
+    $file = DASHBOARD_PHP_RUNTIME_DIR . '/php-' . $version . '.json';
+    if (!is_file($file)) {
+        return null;
+    }
+
+    $raw = @file_get_contents($file);
+
+    return $raw === false ? null : dashboard_php_runtime_parse($raw);
+}
+
+function dashboard_php_runtimes(array $states): array
+{
+    $runtimes = [dashboard_php()];
+    foreach (['8.2' => 'php82', '8.3' => 'php83', '8.4' => 'php84', '8.5' => 'php85'] as $version => $service) {
+        $state = $states[$service] ?? 'unknown';
+        $snapshot = $state === 'up' ? dashboard_php_runtime_snapshot($version) : null;
+        $runtimes[] = [
+            'service' => $service,
+            'state' => $state,
+            'version' => $snapshot['version'] ?? 'unknown',
+            'extensions' => $snapshot['extensions'] ?? [],
+            'limits' => $snapshot['limits'] ?? [],
+        ];
+    }
+
+    return $runtimes;
 }
 
 function dashboard_nginx_version(): string
@@ -369,11 +438,11 @@ function dashboard_collect(): array
     return [
         'generated_at' => gmdate('c'),
         'default_php' => dashboard_default_php(),
-        'php' => [dashboard_php()],
+        'php' => dashboard_php_runtimes($states),
         'nginx' => ['version' => dashboard_nginx_version()],
         'services' => $services,
         'mysql' => dashboard_mysql($states),
-        'vhosts' => dashboard_vhosts(),
+        'vhosts' => dashboard_vhosts($states),
         'ports' => dashboard_published_ports($catalog),
         'links' => dashboard_links(),
     ];

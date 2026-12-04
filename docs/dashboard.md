@@ -29,46 +29,42 @@ server {
 
 Generated site vhosts use `listen 80;` with an explicit `server_name`. Nginx
 therefore sends a request to a matching site vhost when the `Host` header
-matches, and falls back to the default `404` server for every unknown host.
+matches. Per-site vhosts keep priority for their own domains.
 
-The dashboard must not replace that fallback. It will be a **named** server:
+The dashboard replaces the old `404` fallback as the default server:
 
 ```nginx
 server {
-    listen 80;
-    server_name localhost 127.0.0.1;
+    listen 80 default_server;
+    server_name localhost _;
     # ...
 }
 ```
 
-Because it is not marked `default_server`, the existing `00-common.conf`
-catch-all keeps returning `404` for unknown hosts, and generated vhosts keep
-matching their own domains. No generated vhost file changes.
-
-Add the dashboard vhost as `config/nginx/templates/dashboard.conf.tpl`, rendered
-to `config/nginx/conf.d/00-dashboard.conf` by the same nginx render step that
-writes `00-common.conf`. Keep the existing `00-common.conf` render untouched.
+Unmatched hosts now receive the dashboard. Add the block to
+`config/nginx/templates/00-common.conf.tpl`; the existing render step writes
+`config/nginx/conf.d/00-common.conf`. Do not edit generated files directly.
 
 ## Serving the page
 
-Proposed file and mount layout:
+File and mount layout:
 
 | Path | Purpose |
 |---|---|
-| `config/dashboard/public/index.php` | Server-rendered dashboard shell |
-| `config/dashboard/public/dashboard.php` | Returns the sanitized JSON payload for refresh |
-| `config/dashboard/public/assets/dashboard.css` | Local styles |
-| `config/dashboard/public/assets/dashboard.js` | Local refresh and rendering logic |
+| `dashboard/index.php` | Server-rendered dashboard shell |
+| `dashboard/dashboard.php` | Returns the sanitized JSON payload for refresh |
+| `dashboard/assets/dashboard.css` | Local styles |
+| `dashboard/assets/dashboard.js` | Local refresh and rendering logic |
 | `data/.masterystack/dashboard.json` | Generated, sanitized snapshot (gitignored) |
 | `scripts/dashboard-data.sh` | Host-side collector; writes the snapshot |
 
-Mount `./config/dashboard` read-only at `/var/www-dashboard` in nginx and in the
+Mount `./dashboard` read-only at `/var/www-dashboard` in nginx and in the
 PHP service selected for the dashboard. Reuse the core `php83` service so no new
 container is introduced, and keep the PHP-FPM upstream fixed at `php83:9000`.
 The dashboard vhost uses:
 
 ```nginx
-root /var/www-dashboard/public;
+root /var/www-dashboard;
 set $php php83:9000;
 ```
 
@@ -245,19 +241,17 @@ credentials.
 
 ## Implementation plan
 
-1. Add `config/dashboard/public/` with the PHP shell, CSS, JS, and the JSON
-   endpoint.
-2. Add `config/nginx/templates/dashboard.conf.tpl` and render it to
-   `config/nginx/conf.d/00-dashboard.conf`.
-3. Add the read-only `config/dashboard` mount to nginx and `php83`.
+1. Add `dashboard/` with the PHP shell, CSS, JS, and the JSON endpoint.
+2. Add the dashboard server block to `config/nginx/templates/00-common.conf.tpl`.
+3. Add the read-only `dashboard/` mount to nginx and `php83`.
 4. Add `scripts/dashboard-data.sh` with the whitelist collector.
 5. Add `./masterystack dashboard refresh` and best-effort refresh hooks to the
    lifecycle commands.
 6. Add a README and installation-guide link to `http://localhost`.
 7. Add the dashboard check to the release checklist.
 
-Do not change the `00-common.conf` default server block or the generated vhost
-templates.
+Edit nginx templates only; never commit generated `conf.d` output. Keep
+generated site vhosts matching their own domains before the default server.
 
 ## Verification
 
@@ -265,7 +259,7 @@ templates.
 - `docker compose exec nginx nginx -t`
 - `curl -fsS http://localhost/` returns the dashboard HTML.
 - `curl -fsS http://localhost/dashboard.php` returns valid JSON.
-- `curl -fsS -H 'Host: unknown.test' http://127.0.0.1/` still returns `404`.
+- `curl -fsS -H 'Host: unknown.test' http://127.0.0.1/` returns the dashboard.
 - An existing generated vhost, for example `http://custom.test/`, still works.
 - A changed `HTTP_PORT` works at `http://localhost:<port>/`.
 - Starting and stopping Redis, Valkey, RabbitMQ, MailHog, Node, and search

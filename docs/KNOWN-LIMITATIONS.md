@@ -15,9 +15,10 @@ intentional for the first public release.
 
 ## Resources
 
-- Core services include four PHP-FPM containers, two MySQL containers, Nginx,
-  Mailpit, phpMyAdmin, and Portainer. 8 GB RAM is recommended; use the
-  `lightweight` profile or stop unused services on smaller machines.
+- Core services include four site PHP-FPM containers, a dashboard PHP service,
+  two MySQL containers, Nginx, Mailpit, phpMyAdmin, and Portainer. 8 GB RAM is
+  recommended; use the `lightweight` profile or stop unused services on smaller
+  machines.
 - Memory limits are caps, not reservations. Keep `PHP_MEMORY_LIMIT` at or below
   `PHP_MEM_LIMIT` and the same for phpMyAdmin.
 

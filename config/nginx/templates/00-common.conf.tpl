@@ -7,10 +7,10 @@ fastcgi_read_timeout __NGINX_FASTCGI_READ_TIMEOUT__;
 fastcgi_connect_timeout __NGINX_FASTCGI_CONNECT_TIMEOUT__;
 server_tokens off;
 
-# Default dashboard. Named site vhosts still match their own domains first.
+# Default dashboard for localhost. Named site vhosts still match their own domains first.
 server {
-    listen 80 default_server;
-    server_name localhost _;
+    listen 80;
+    server_name localhost 127.0.0.1;
 
     set $php dashboard:9000;
     root /var/www-dashboard;
@@ -33,4 +33,11 @@ server {
     }
 
     location ~ /\.(?!well-known).* { deny all; }
+}
+
+# Reject any other host that does not match the dashboard or a site vhost.
+server {
+    listen 80 default_server;
+    server_name _;
+    return 404;
 }

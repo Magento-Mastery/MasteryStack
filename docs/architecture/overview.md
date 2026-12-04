@@ -86,7 +86,7 @@ Search and optional services are never started by `./masterystack start`. Start 
    - WordPress: `/var/www/project`
 4. PHP runs as the host UID/GID and reads/writes the project through `/var/www`.
 5. Application code reaches MySQL, Mailpit, search, Redis, RabbitMQ, or Valkey by Docker service name on the `local` network.
-6. Unmatched hosts are served by the dashboard, which reads generated vhosts and probes services over the `local` network.
+6. `localhost` and `127.0.0.1` are served by the dashboard, which reads generated vhosts and probes services over the `local` network; other unmatched hosts get a `404`.
 
 ## Networking
 

@@ -212,6 +212,62 @@ assert redis is not None and redis.get("state") in ("not enabled", "down", "unkn
   code=$(curl -sS -o /tmp/ms-dash-vhost -w '%{http_code}' -H "Host: $vd" "$url/")
   [[ "$code" == 200 && "$(cat /tmp/ms-dash-vhost)" == *DASHBOARD_VHOST_OK* ]] \
     && ok dashboard.vhost "generated vhost routes" || fail dashboard.vhost "HTTP $code $(cat /tmp/ms-dash-vhost)"
+
+  curl -sS -o /tmp/ms-dash-insights.json -H 'Host: localhost' "$url/dashboard.php"
+  if python3 - /tmp/ms-dash-insights.json "$vd" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+vd = sys.argv[2]
+runtimes = {entry.get("service"): entry for entry in data.get("php", [])}
+for service in ("php82", "php83", "php84", "php85"):
+    runtime = runtimes.get(service)
+    assert runtime, service
+    assert runtime.get("state") == "up", (service, runtime.get("state"))
+    assert runtime.get("version") not in (None, "", "unknown"), (service, runtime.get("version"))
+    assert runtime.get("extensions"), service
+    assert runtime.get("limits", {}).get("memory_limit"), service
+site = next(vhost for vhost in data.get("vhosts", []) if vhost.get("domain") == vd)
+health = site.get("health", {})
+assert health.get("php") == "up", health
+assert health.get("php_service") == "php83", health
+assert health.get("root_exists") is True, health
+assert health.get("responds", {}).get("state") == "up", health
+PY
+  then
+    ok dashboard.insights "runtimes and site health"
+  else
+    fail dashboard.insights "missing runtime snapshot or health"
+  fi
+
+  if dc exec -T dashboard php /var/www-dashboard/collectors.php 2>/dev/null | grep -q 'collectors ok'; then
+    ok dashboard.selfcheck "collector self-check"
+  else
+    fail dashboard.selfcheck "collector self-check failed"
+  fi
+
+  curl -sS -H 'Host: localhost' "$url/assets/dashboard.js" -o /tmp/ms-dash.js
+  if grep -q './masterystack logs' /tmp/ms-dash.js && grep -q './masterystack start' /tmp/ms-dash.js; then
+    ok dashboard.hints "copyable logs and start hints"
+  else
+    fail dashboard.hints "hints missing from dashboard.js"
+  fi
+
+  dc stop php85 >/dev/null 2>&1 || true
+  elapsed=$(curl -sS -o /tmp/ms-dash-php85.json -w '%{time_total}' -H 'Host: localhost' "$url/dashboard.php")
+  php85_down=0
+  python3 - /tmp/ms-dash-php85.json <<'PY' && php85_down=1
+import json, sys
+data = json.load(open(sys.argv[1]))
+runtime = next(entry for entry in data.get("php", []) if entry.get("service") == "php85")
+assert runtime.get("state") == "down", runtime.get("state")
+PY
+  if (( php85_down )) && awk "BEGIN {exit !($elapsed < 5)}"; then
+    ok dashboard.runtime_stopped "php85 down in ${elapsed}s"
+  else
+    fail dashboard.runtime_stopped "php85 state or latency (${elapsed}s)"
+  fi
+  dc up -d php85 >/dev/null 2>&1 || true
+
   rm -f "$ROOT_DIR/config/nginx/conf.d/$vd.conf"
   dc exec -T nginx nginx -s reload >/dev/null 2>&1 || true
 }

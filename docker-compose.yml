@@ -61,6 +61,7 @@ services:
       - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
       - ./config/php/8.2/php.ini:/usr/local/etc/php/conf.d/zz-version.ini:ro
       - composer_cache:/cache/composer
+      - php_runtime:/run/masterystack
 
   php83:
     <<: *php
@@ -73,6 +74,7 @@ services:
       - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
       - ./config/php/8.3/php.ini:/usr/local/etc/php/conf.d/zz-version.ini:ro
       - composer_cache:/cache/composer
+      - php_runtime:/run/masterystack
 
   php84:
     <<: *php
@@ -85,6 +87,7 @@ services:
       - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
       - ./config/php/8.4/php.ini:/usr/local/etc/php/conf.d/zz-version.ini:ro
       - composer_cache:/cache/composer
+      - php_runtime:/run/masterystack
 
   php85:
     <<: *php
@@ -97,6 +100,7 @@ services:
       - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
       - ./config/php/8.5/php.ini:/usr/local/etc/php/conf.d/zz-version.ini:ro
       - composer_cache:/cache/composer
+      - php_runtime:/run/masterystack
 
   dashboard:
     <<: *php
@@ -129,9 +133,11 @@ services:
     volumes:
       - ./dashboard:/var/www-dashboard:ro
       - ./config/nginx/conf.d:/var/www-dashboard-nginx:ro
+      - ./data:/var/www:ro
       - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
       - ./config/php/8.3/php.ini:/usr/local/etc/php/conf.d/zz-version.ini:ro
       - composer_cache:/cache/composer
+      - php_runtime:/run/masterystack:ro
 
   mysql80:
     image: mysql:8.0.46
@@ -289,4 +295,5 @@ volumes:
   mysql84_data:
   npm_cache:
   composer_cache:
+  php_runtime:
   portainer_data:

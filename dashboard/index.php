@@ -167,9 +167,10 @@ header('Cache-Control: no-store');
         <div class="section-head">
           <div>
             <h2 id="php-title">PHP</h2>
-            <p class="section-lead">Runtime used by the dashboard, with loaded extensions and key limits.</p>
+            <p class="section-lead">Every PHP runtime in the stack, with loaded extensions and key limits. Extensions missing from the selected runtime are marked.</p>
           </div>
         </div>
+        <div class="tabs" role="tablist" aria-label="PHP runtime" data-php-tabs></div>
         <div class="php-grid">
           <section class="panel" aria-labelledby="php-runtime-title">
             <h2 id="php-runtime-title" class="panel-title">Runtime</h2>
@@ -250,7 +251,7 @@ header('Cache-Control: no-store');
         <div class="section-head">
           <div>
             <h2 id="sites-title">Sites</h2>
-            <p class="section-lead">Virtual hosts generated in <code>config/nginx/conf.d</code>, read-only from the dashboard service.</p>
+            <p class="section-lead">Virtual hosts generated in <code>config/nginx/conf.d</code>, read-only from the dashboard service, with a live health check.</p>
           </div>
           <div class="section-tools">
             <label class="search">
@@ -261,17 +262,18 @@ header('Cache-Control: no-store');
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Virtual hosts table">
           <table class="table">
-            <caption class="sr-only">Virtual hosts with domain, document root, PHP version, and action</caption>
+            <caption class="sr-only">Virtual hosts with domain, document root, PHP version, health, and action</caption>
             <thead>
               <tr>
                 <th scope="col">Domain</th>
                 <th scope="col">Root</th>
                 <th scope="col">PHP</th>
+                <th scope="col">Health</th>
                 <th scope="col">Action</th>
               </tr>
             </thead>
             <tbody data-sites>
-              <tr><td colspan="4" class="empty">Loading sites…</td></tr>
+              <tr><td colspan="5" class="empty">Loading sites…</td></tr>
             </tbody>
           </table>
         </div>

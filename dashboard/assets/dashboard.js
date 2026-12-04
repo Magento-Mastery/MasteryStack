@@ -61,21 +61,26 @@
   const REFRESH_MS = 15000;
   const searchState = { sites: '', databases: '' };
   const startCommands = {
-    mailhog: 'docker compose -f docker-compose.yml --profile mailhog up -d mailhog',
-    node: 'docker compose -f docker-compose.yml --profile node up -d node',
-    redis: 'docker compose -f docker-compose.yml -f compose/optional.yml --profile redis up -d redis',
-    rabbitmq:
-      'docker compose -f docker-compose.yml -f compose/optional.yml --profile rabbitmq up -d rabbitmq',
-    valkey:
-      'docker compose -f docker-compose.yml -f compose/optional.yml --profile valkey up -d valkey',
-    opensearch:
-      'docker compose -f docker-compose.yml -f compose/search.yml --profile opensearch up -d opensearch',
-    'opensearch-dashboards':
-      'docker compose -f docker-compose.yml -f compose/search.yml --profile opensearch up -d opensearch-dashboards',
-    elasticsearch:
-      'docker compose -f docker-compose.yml -f compose/search.yml --profile elasticsearch up -d elasticsearch',
-    kibana:
-      'docker compose -f docker-compose.yml -f compose/search.yml --profile elasticsearch up -d kibana',
+    nginx: './masterystack start nginx',
+    dashboard: './masterystack start dashboard',
+    php82: './masterystack start php82',
+    php83: './masterystack start php83',
+    php84: './masterystack start php84',
+    php85: './masterystack start php85',
+    mysql80: './masterystack start mysql80',
+    mysql84: './masterystack start mysql84',
+    mailpit: './masterystack start mailpit',
+    phpmyadmin: './masterystack start phpmyadmin',
+    portainer: './masterystack start portainer',
+    mailhog: './masterystack optional mailhog up',
+    node: './masterystack optional node up',
+    redis: './masterystack optional redis up',
+    rabbitmq: './masterystack optional rabbitmq up',
+    valkey: './masterystack optional valkey up',
+    opensearch: './masterystack search opensearch',
+    'opensearch-dashboards': './masterystack search opensearch',
+    elasticsearch: './masterystack search elasticsearch',
+    kibana: './masterystack search elasticsearch',
   };
 
   const main = document.getElementById('main');
@@ -91,6 +96,7 @@
   const copyStatus = document.getElementById('copy-status');
 
   let currentData = null;
+  let selectedPhp = null;
   let scrollTicking = false;
   let loading = false;
 
@@ -199,6 +205,32 @@
     mark.setAttribute('aria-hidden', 'true');
     badge.append(mark, document.createTextNode(stateLabel(state)));
     return badge;
+  }
+
+  function healthChip(label, state, value, detail) {
+    const key = String(state || 'unknown').replace(/\s+/g, '-');
+    const known = ['up', 'down', 'not-enabled', 'unknown'].includes(key) ? key : 'unknown';
+    const chip = node('span', `health-chip health-${known}`);
+    chip.append(node('span', 'health-label', label));
+    chip.append(node('span', 'health-value', value || stateLabel(state)));
+    chip.title = `${label}: ${stateLabel(state)}${detail ? ` — ${detail}` : ''}`;
+    return chip;
+  }
+
+  function renderSiteHealth(health) {
+    const wrap = node('div', 'health-list');
+    const respond = health?.responds || {};
+    const httpState = respond.state || 'unknown';
+    wrap.append(healthChip('HTTP', httpState, respond.code ? `HTTP ${respond.code}` : null));
+
+    const phpState = health?.php || 'unknown';
+    wrap.append(healthChip('PHP', phpState, null, health?.php_service ? labelForService(health.php_service) : null));
+
+    if (health?.root_exists === false) {
+      wrap.append(healthChip('Root', 'down', 'missing'));
+    }
+
+    return wrap;
   }
 
   function labelForService(name) {
@@ -485,11 +517,28 @@
       );
       const list = node('ul', 'attention-list');
       problems.forEach((service) => {
-        const item = node('li');
+        const item = node('li', 'attention-item');
+        const head = node('div', 'attention-head');
         const name = node('span', 'service-name');
         name.append(node('span', 'service-label', labelForService(service.name)));
         name.append(node('span', 'service-meta', service.name));
-        item.append(name, statusBadge(service.state));
+        head.append(name, statusBadge(service.state));
+        item.append(head);
+
+        const hints = node('div', 'attention-hints');
+        hints.append(
+          commandBlock(
+            startCommands[service.name] || `./masterystack start ${service.name}`,
+            `Copy start command for ${labelForService(service.name)}`
+          )
+        );
+        hints.append(
+          commandBlock(
+            `./masterystack logs ${service.name}`,
+            `Copy logs command for ${labelForService(service.name)}`
+          )
+        );
+        item.append(hints);
         list.append(item);
       });
       parts.push(list);
@@ -548,14 +597,45 @@
     body.replaceChildren(...rows);
   }
 
+  function renderPhpTabs(runtimes, selected) {
+    const target = document.querySelector('[data-php-tabs]');
+    if (!target) {
+      return;
+    }
+
+    target.replaceChildren(
+      ...runtimes.map((runtime) => {
+        const tab = node('button', 'tab');
+        tab.type = 'button';
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', runtime.service === selected.service ? 'true' : 'false');
+        tab.append(
+          node('span', 'tab-label', runtime.service === 'dashboard' ? 'Dashboard' : labelForService(runtime.service)),
+          statusBadge(runtime.state)
+        );
+        tab.addEventListener('click', () => {
+          selectedPhp = runtime.service;
+          if (currentData) {
+            renderPhp(currentData);
+          }
+        });
+        return tab;
+      })
+    );
+  }
+
   function renderPhp(data) {
-    const php = data.php?.[0];
+    const runtimes = Array.isArray(data.php) ? data.php : [];
     const runtime = document.querySelector('[data-php-runtime]');
     const limits = document.querySelector('[data-php-limits]');
     const extensions = document.querySelector('[data-extensions]');
     const extensionCount = document.querySelector('[data-extension-count]');
+    const tabs = document.querySelector('[data-php-tabs]');
 
-    if (!php) {
+    if (!runtimes.length) {
+      if (tabs) {
+        tabs.replaceChildren();
+      }
       setFacts(runtime, [{ label: 'Runtime', value: 'unavailable' }]);
       limits.replaceChildren(emptyRow(2, 'PHP runtime is unavailable.'));
       extensions.replaceChildren(node('li', 'empty', 'PHP runtime is unavailable.'));
@@ -563,10 +643,14 @@
       return;
     }
 
+    const php = runtimes.find((entry) => entry.service === selectedPhp) || runtimes[0];
+    selectedPhp = php.service;
+    renderPhpTabs(runtimes, php);
+
     setFacts(runtime, [
-      { label: 'Service', value: php.service || 'dashboard' },
-      { label: 'Version', value: php.version || '—' },
-      { label: 'Extensions', value: String(php.extensions?.length || 0) },
+      { label: 'Service', value: php.service === 'dashboard' ? 'Dashboard' : labelForService(php.service) },
+      { label: 'Version', value: php.version && php.version !== 'unknown' ? php.version : '—' },
+      { label: 'Status', value: stateLabel(php.state) },
       { label: 'Memory limit', value: php.limits?.memory_limit || '—' },
     ]);
 
@@ -579,14 +663,29 @@
     });
     limits.replaceChildren(...(limitRows.length ? limitRows : [emptyRow(2, 'Limits are unavailable.')]));
 
-    const list = php.extensions || [];
-    if (!list.length) {
+    const loaded = new Set(Array.isArray(php.extensions) ? php.extensions : []);
+    const union = [...new Set(runtimes.flatMap((entry) => entry.extensions || []))].sort((a, b) =>
+      a.localeCompare(b)
+    );
+    const missing = union.filter((extension) => !loaded.has(extension));
+
+    if (!union.length) {
       extensions.replaceChildren(node('li', 'empty', 'No extensions reported.'));
       extensionCount.textContent = '';
       return;
     }
-    extensions.replaceChildren(...list.map((extension) => node('li', 'chip', extension)));
-    extensionCount.textContent = `${list.length} loaded`;
+
+    extensions.replaceChildren(
+      ...union.map((extension) => {
+        const isLoaded = loaded.has(extension);
+        const item = node('li', isLoaded ? 'chip' : 'chip chip-missing', extension);
+        if (!isLoaded) {
+          item.title = `Not loaded in ${php.service === 'dashboard' ? 'Dashboard' : labelForService(php.service)}`;
+        }
+        return item;
+      })
+    );
+    extensionCount.textContent = `${loaded.size} loaded · ${missing.length} missing`;
   }
 
   function renderDatabases(data) {
@@ -730,14 +829,14 @@
     const vhosts = Array.isArray(data.vhosts) ? data.vhosts : null;
 
     if (vhosts === null) {
-      body.replaceChildren(emptyRow(4, 'Generated vhosts are not mounted.'));
+      body.replaceChildren(emptyRow(5, 'Generated vhosts are not mounted.'));
       return;
     }
 
     if (!vhosts.length) {
       const row = node('tr');
       const cell = node('td', 'empty');
-      cell.colSpan = 4;
+      cell.colSpan = 5;
       cell.append(document.createTextNode('No sites yet. Add one with '));
       cell.append(
         inlineCommand(
@@ -770,7 +869,7 @@
     if (!visibleVhosts.length) {
       const row = node('tr');
       const cell = node('td', 'empty');
-      cell.colSpan = 4;
+      cell.colSpan = 5;
       cell.textContent = `No sites match "${searchState.sites.trim()}".`;
       row.append(cell);
       body.replaceChildren(row);
@@ -802,6 +901,11 @@
           domainCell,
           node('td', 'cell-mono cell-muted', vhost.root || '—'),
           node('td', 'cell-mono', vhost.php || '—'),
+          (() => {
+            const cell = node('td');
+            cell.append(renderSiteHealth(vhost.health));
+            return cell;
+          })(),
           (() => {
             const cell = node('td');
             cell.append(action);

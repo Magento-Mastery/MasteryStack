@@ -1,6 +1,7 @@
 # Documentation images
 
 - `header.png` — README header and project banner
+- `dashboard.png` — MasteryStack dashboard with demo data
 - `portainer-dashboard.png` — Portainer containers/stacks view
 - `opensearch-dashboards.png` — OpenSearch Dashboards home/status
 - `kibana.png` — Kibana home/status

@@ -101,7 +101,9 @@ case "$cmd" in
             -e "s/__FASTCGI_READ_TIMEOUT__/$read_to/g" \
             -e "s/__FASTCGI_CONNECT_TIMEOUT__/$conn_to/g" \
             config/nginx/templates/$type.conf.tpl > "config/nginx/conf.d/$domain.conf"
-        grep -qE "[[:space:]]$domain\$" /etc/hosts || echo "127.0.0.1 $domain" | sudo tee -a /etc/hosts >/dev/null
+        if [[ ${SKIP_HOSTS:-0} != 1 ]]; then
+          grep -qE "[[:space:]]$domain\$" /etc/hosts || echo "127.0.0.1 $domain" | sudo tee -a /etc/hosts >/dev/null
+        fi
         render_nginx_common
         $DC exec nginx nginx -s reload 2>/dev/null || echo "nginx not running yet: run 'mastery up'"
         echo "http://$domain -> data/$project ($type, php ${3})" ;;
@@ -109,7 +111,7 @@ case "$cmd" in
         [[ $# -ge 1 ]] || die "usage: mastery site rm <domain>"
         domain=$1; [[ $domain == *.* ]] || domain="${domain}.test"
         rm -f "config/nginx/conf.d/$domain.conf"
-        sudo sed -i "/[[:space:]]$domain\$/d" /etc/hosts
+        [[ ${SKIP_HOSTS:-0} == 1 ]] || sudo sed -i "/[[:space:]]$domain\$/d" /etc/hosts
         $DC exec nginx nginx -s reload 2>/dev/null || true ;;
       *) die "mastery site add|rm" ;;
     esac ;;
@@ -163,11 +165,11 @@ case "$cmd" in
   node)
     sub=${1:-}; shift || true
     if [[ $sub == sh ]]; then
-      $DC --profile node run --rm node sh -lc "cd /var/www/${1:-} && exec sh"
+      $DC --profile node run --rm --service-ports node sh -lc "cd /var/www/${1:-} && exec sh"
     else
       [[ $# -ge 1 ]] || die "usage: mastery node <folder> <cmd...> | mastery node sh [folder]"
       p=$sub; shift
-      $DC --profile node run --rm node sh -lc "cd /var/www/$p && $*"
+      $DC --profile node run --rm --service-ports node sh -lc "cd /var/www/$p && $*"
     fi ;;
 
   help|*) usage ;;

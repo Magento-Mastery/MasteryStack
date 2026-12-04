@@ -1,11 +1,11 @@
-ARG PHP_VERSION=8.3
+ARG PHP_VERSION=8.3.37
 FROM php:${PHP_VERSION}-fpm
 
 ARG UID=1000
 ARG GID=1000
 
-COPY --from=ghcr.io/mlocati/php-extension-installer:latest /usr/bin/install-php-extensions /usr/local/bin/
-COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+COPY --from=ghcr.io/mlocati/php-extension-installer:2.13.4 /usr/bin/install-php-extensions /usr/local/bin/
+COPY --from=composer:2.11.3 /usr/bin/composer /usr/local/bin/composer
 COPY docker-entrypoint.sh /usr/local/bin/mastery-php-entrypoint
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

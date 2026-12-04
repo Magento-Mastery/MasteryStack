@@ -1,6 +1,6 @@
 # Install MasteryStack on Ubuntu
 
-This guide installs MasteryStack on Ubuntu 22.04+ (or a compatible Linux distribution) with Docker Engine and Docker Compose v2.
+This guide installs MasteryStack on Ubuntu 22.04+ (or a compatible Linux distribution) with Docker Engine and Docker Compose v2. MasteryStack 1.0.0 was tested on Ubuntu 26.04.1 LTS with Docker 29.10.0 and Compose v5.8.0.
 
 ## Requirements
 
@@ -101,13 +101,17 @@ Stop optional services with the matching `down` command. `./masterystack stop` s
 
 ## 8. Update MasteryStack
 
+For a 1.0.x checkout:
+
 ```bash
 git pull
 ./masterystack install
 ./masterystack start
 ```
 
-To refresh external images and rebuild custom images:
+For release-to-release upgrades, search-engine major changes, and rollback, see
+[Upgrade instructions](../UPGRADING.md). To refresh the pinned external images
+and rebuild custom images:
 
 ```bash
 docker compose -f docker-compose.yml -f compose/search.yml \
@@ -131,4 +135,4 @@ The script resolves its own repository path, so it works from any directory.
 - **`site add` cannot edit `/etc/hosts`:** it requires `sudo` and a Linux host.
 - **Wrong file ownership:** run `./masterystack stop`, rebuild `php83` with `./bin/mastery build php83`, then start again.
 
-More: [Troubleshooting](troubleshooting.md) and [Configuration examples](../examples/configuration.md).
+More: [Troubleshooting](troubleshooting.md), [Known limitations](../KNOWN-LIMITATIONS.md), and [Configuration examples](../examples/configuration.md).

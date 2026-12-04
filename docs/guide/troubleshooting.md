@@ -179,4 +179,4 @@ docker compose -f docker-compose.yml -f compose/search.yml -f compose/optional.y
   --profile mailhog --profile node down -v
 ```
 
-> This deletes database and search data. Back up first with `./masterystack db backup`.
+> This deletes database and search data. Back up first with `./masterystack db backup mysql84 <db> dump/<db>-pre-reset.sql.gz`.

@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-047857.svg"></a>
+  <a href="https://github.com/Magento-Mastery/MasteryStack/actions/workflows/compose-validate.yml"><img alt="CI" src="https://github.com/Magento-Mastery/MasteryStack/actions/workflows/compose-validate.yml/badge.svg"></a>
   <a href="https://docs.docker.com/compose/"><img alt="Docker Compose v2" src="https://img.shields.io/badge/Docker%20Compose-v2-2496ED?logo=docker&logoColor=white"></a>
   <a href="https://www.php.net/"><img alt="PHP 8.2–8.5" src="https://img.shields.io/badge/PHP-8.2%20%7C%208.3%20%7C%208.4%20%7C%208.5-777BB4?logo=php&logoColor=white"></a>
   <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-047857.svg"></a>
@@ -56,7 +57,7 @@ See the [five-minute demo](docs/demo.md) for a guided walkthrough.
 | Symfony 6.4 / 7.x | 8.2–8.5 | MySQL 8.0 / 8.4 | Optional | Use the Symfony vhost template |
 | WordPress 6.x | 8.2 / 8.3 | MySQL 8.0 / 8.4 | — | Uploads protected by the Nginx template |
 | Custom PHP | 8.2–8.5 | MySQL 8.0 / 8.4 | Optional | Generic front-controller template |
-| Node.js tooling | Node 22 | — | — | Vite, npm, and frontend builds |
+| Node.js tooling | Node 22.23.5 | — | — | Vite, npm, and frontend builds |
 
 Magento 2.4.6 requires PHP 8.1, which is not included. Use a supported PHP version and confirm the exact matrix against Adobe's requirements for your Magento release.
 
@@ -213,7 +214,7 @@ Each vhost points at a specific FPM service (`php82`, `php83`, `php84`, or `php8
 ./bin/mastery exec 8.3 api php -m
 ```
 
-Included extensions: `bcmath calendar exif gd intl mysqli opcache pcntl pdo_mysql redis soap sockets sodium xsl zip`, plus Xdebug. Composer 2 and Node/npm are preinstalled in the PHP images.
+Included extensions: `bcmath calendar exif gd intl mysqli opcache pcntl pdo_mysql redis soap sockets sodium xsl zip`, plus Xdebug. Composer 2.11.3 and Node 20.19.2/npm 9.2.0 are preinstalled in the PHP images.
 
 PHP settings are layered: `config/php/php.ini` (shared) + `config/php/<version>/php.ini` (per-version), with runtime overrides for `PHP_MEMORY_LIMIT`, `PHP_MAX_EXECUTION_TIME`, and `XDEBUG_MODE`.
 
@@ -328,7 +329,7 @@ MailHog is available as a compatibility profile. PHP images relay sendmail to Ma
 ./bin/mastery node shop npm run dev -- --host 0.0.0.0
 ```
 
-Node runs as your host UID/GID, shares `data/` with PHP and Nginx, and exposes `NODE_PORT` (default 5173) for dev servers. Use `NODE_VERSION` to change the Node image version.
+Node runs as your host UID/GID, shares `data/` with PHP and Nginx, and exposes `NODE_PORT` (default 5173) for dev servers. `NODE_VERSION` is pinned to `22.23.5` in `.env.example`; override it to test another Node image.
 
 ## Configuration
 
@@ -340,13 +341,15 @@ Node runs as your host UID/GID, shares `data/` with PHP and Nginx, and exposes `
 
 ## Updating
 
+For a 1.0.x checkout, pull the release, rebuild, and restart:
+
 ```bash
 git pull
 ./masterystack install
 ./masterystack start
 ```
 
-To refresh base images and rebuild custom images:
+To refresh the pinned base images and rebuild custom images:
 
 ```bash
 docker compose -f docker-compose.yml -f compose/search.yml \
@@ -356,7 +359,7 @@ docker compose -f docker-compose.yml -f compose/search.yml \
 ./bin/mastery up
 ```
 
-When switching search engine majors, remove the old search volume first (this deletes the index):
+To move between releases, follow [Upgrade instructions](docs/UPGRADING.md). When switching search engine majors, remove the old search volume first (this deletes the index):
 
 ```bash
 ./bin/mastery search down all
@@ -392,6 +395,9 @@ More: [Troubleshooting guide](docs/guide/troubleshooting.md).
 - [Performance tuning](docs/performance.md)
 - [Portainer](docs/portainer.md)
 - [Troubleshooting](docs/guide/troubleshooting.md)
+- [Tested dependency versions](docs/dependencies.md)
+- [Upgrade instructions](docs/UPGRADING.md)
+- [Known limitations](docs/KNOWN-LIMITATIONS.md)
 
 ## Contributing
 

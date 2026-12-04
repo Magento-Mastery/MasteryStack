@@ -16,7 +16,15 @@
 
 ```bash
 docker compose --env-file .env.example -f docker-compose.yml config --quiet
-bash -n masterystack bin/mastery bin/dev install.sh start.sh stop.sh scripts/*.sh
+docker compose --env-file .env.example -f docker-compose.yml -f compose/search.yml \
+  --profile opensearch --profile elasticsearch config --quiet
+docker compose --env-file .env.example -f docker-compose.yml -f compose/optional.yml \
+  --profile redis --profile rabbitmq --profile valkey --profile mailhog --profile node config --quiet
+bash -n masterystack bin/mastery bin/dev install.sh start.sh stop.sh scripts/*.sh \
+  tests/integration/run.sh tests/integration/lib/common.sh
+shellcheck -S warning masterystack bin/mastery bin/dev scripts/*.sh install.sh start.sh stop.sh \
+  tests/integration/run.sh tests/integration/lib/common.sh
+shellcheck -s sh config/php/docker-entrypoint.sh
 ```
 
 ## Checklist

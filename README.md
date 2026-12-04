@@ -135,6 +135,7 @@ All services bind to `127.0.0.1` by default.
 
 | Service | URL / address | Start with |
 |---|---|---|
+| Dashboard | `http://localhost` (`HTTP_PORT`, default 80) | `./masterystack start` |
 | Nginx | `http://<site>.test` (`HTTP_PORT`, default 80) | `./masterystack start` |
 | phpMyAdmin | `http://127.0.0.1:8080` | `./masterystack start` |
 | Portainer CE | `https://127.0.0.1:9443` | `./masterystack start` |

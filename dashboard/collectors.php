@@ -111,6 +111,13 @@ function dashboard_probe(array $targets): array
     return $results;
 }
 
+function dashboard_default_php(): string
+{
+    $value = getenv('DEFAULT_PHP');
+
+    return is_string($value) && preg_match('/^8\.[2-5]$/', $value) === 1 ? $value : 'unknown';
+}
+
 function dashboard_probe_state(array $service, array $result): string
 {
     $errno = $result['errno'] ?? null;
@@ -361,6 +368,7 @@ function dashboard_collect(): array
 
     return [
         'generated_at' => gmdate('c'),
+        'default_php' => dashboard_default_php(),
         'php' => [dashboard_php()],
         'nginx' => ['version' => dashboard_nginx_version()],
         'services' => $services,
@@ -390,6 +398,10 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
     $check(dashboard_probe_state($core, ['errno' => 28, 'connected' => true]) === 'unknown', 'connected timeout is unknown');
     $check(dashboard_probe_state($core, ['errno' => 0, 'code' => 200]) === 'up', 'successful probe is up');
     $check(dashboard_probe_state(['kind' => 'core', 'probe' => ['type' => 'http']], ['errno' => 0, 'code' => 503]) === 'down', 'HTTP 5xx is down');
+
+    putenv('DEFAULT_PHP=8.4');
+    $check(dashboard_default_php() === '8.4', 'default PHP');
+    putenv('DEFAULT_PHP');
 
     echo 'collectors ok' . PHP_EOL;
 }

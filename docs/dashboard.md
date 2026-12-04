@@ -54,8 +54,8 @@ File and mount layout:
 | `dashboard/index.php` | Server-rendered dashboard shell |
 | `dashboard/dashboard.php` | JSON status endpoint (`Cache-Control: no-store`) |
 | `dashboard/collectors.php` | Allowlisted probes and read-only parsers |
-| `dashboard/assets/dashboard.css` | Local styles (pending UI) |
-| `dashboard/assets/dashboard.js` | Local refresh and rendering logic (pending UI) |
+| `dashboard/assets/dashboard.css` | Local light/dark console styles |
+| `dashboard/assets/dashboard.js` | Local refresh, navigation, and rendering logic |
 
 Mount `./dashboard` read-only at `/var/www-dashboard` in nginx and in the
 dedicated `dashboard` service. Mount `./config/nginx/conf.d` read-only at
@@ -104,6 +104,7 @@ whitelist object; it does not serialize arbitrary Compose or Docker data.
 
 | Dashboard item | Source | Display rule |
 |---|---|---|
+| Default PHP | `DEFAULT_PHP` passed to the `dashboard` service | Site default version, or `unknown` |
 | Service health | Parallel TCP/HTTP probes with 0.5-0.8 second timeouts | `up`, `down`, `not enabled`, or `unknown` |
 | PHP version | `PHP_VERSION` in the running `dashboard` container | Short version |
 | PHP extensions | `get_loaded_extensions()` | Sorted, de-duplicated list |
@@ -132,6 +133,7 @@ when the collector cannot determine them.
 ```json
 {
   "generated_at": "2026-12-04T12:00:00+00:00",
+  "default_php": "8.3",
   "php": [
     {
       "service": "dashboard",
@@ -239,9 +241,9 @@ credentials.
 3. Add allowlisted PHP collectors and `dashboard/dashboard.php`. Done.
 4. Mount the dashboard and generated nginx configs read-only in the dedicated
    `dashboard` service. Done.
-5. Render the JSON data in the page UI. Remaining.
-6. Add a README and installation-guide link to `http://localhost`. Remaining.
-7. Add the dashboard check to the release checklist. Remaining.
+5. Render the JSON data in the page UI. Done.
+6. Add a README link to `http://localhost`. Done.
+7. Add the dashboard check to the release checklist. Done.
 
 Edit nginx templates only; never commit generated `conf.d` output. Keep
 generated site vhosts matching their own domains before the default server.

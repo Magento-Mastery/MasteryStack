@@ -53,6 +53,7 @@ Expected output starts with `8.2.`. The two sites share the same stack but use d
 
 | Tool | URL |
 |---|---|
+| Dashboard | <http://localhost> |
 | phpMyAdmin | <http://127.0.0.1:8080> |
 | Mailpit | <http://127.0.0.1:8025> |
 | Portainer | <https://127.0.0.1:9443> |

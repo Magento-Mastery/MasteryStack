@@ -11,7 +11,7 @@ This walkthrough starts MasteryStack, creates a site on a specific PHP version, 
 ./masterystack status
 ```
 
-Core services should be running: `nginx`, `php82`–`php85`, `mysql80`, `mysql84`, `mailpit`, `phpmyadmin`, and `portainer`.
+Core services should be running: `nginx`, `dashboard`, `php82`–`php85`, `mysql80`, `mysql84`, `mailpit`, `phpmyadmin`, and `portainer`.
 
 ## 2. Create a demo site
 

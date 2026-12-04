@@ -12,7 +12,7 @@ server {
     listen 80 default_server;
     server_name localhost _;
 
-    set $php php83:9000;
+    set $php dashboard:9000;
     root /var/www-dashboard;
     index index.php index.html;
     charset utf-8;

@@ -64,7 +64,21 @@ File and mount layout:
 Mount `./dashboard` read-only at `/var/www-dashboard` in nginx and in the
 dedicated `dashboard` service. Mount `./config/nginx/conf.d` read-only at
 `/var/www-dashboard-nginx` in the `dashboard` service for virtual-host
-discovery. The dashboard service uses the same PHP 8.3 image as `php83` but is
+discovery. Mount `./data` read-only at `/var/www` in the `dashboard` service so
+site health can check that a generated document root exists. The dashboard only
+calls `is_dir()` on roots under `/var/www`; it never reads project files.
+
+Each `php82`-`php85` service writes a runtime snapshot to the shared
+`php_runtime` volume at `/run/masterystack/php-<major>.<minor>.json` during
+entrypoint startup. The `dashboard` service mounts the same volume read-only.
+The snapshot contains the PHP version, loaded extensions, and the same limits
+already exposed for the dashboard runtime. It contains no environment values,
+credentials, or user data. The volume directory is root-owned and the PHP
+application user cannot write to it, so a site cannot forge dashboard data.
+The dashboard reads a snapshot only while that service's TCP probe is `up`, so
+stopped services are reported from live probes instead of stale files.
+
+The dashboard service uses the same PHP 8.3 image as `php83` but is
 isolated so site PHP never receives dashboard environment variables. The
 dashboard vhost uses:
 
@@ -87,9 +101,10 @@ neither. No `.env` file is mounted and no Docker socket is exposed.
 ## Data collection boundary
 
 `dashboard.php` runs PHP collectors on each request. They make fixed,
-allowlisted TCP/HTTP probes and read generated nginx configs read-only. They do
-not read Docker, mount the Docker socket, or read `.env`, and they never return
-credentials.
+allowlisted TCP/HTTP probes, read generated nginx configs and PHP runtime
+snapshots read-only, and check document-root existence under the read-only
+`./data` mount. They do not read Docker, mount the Docker socket, or read
+`.env`, and they never return credentials.
 
 The collector must never:
 
@@ -110,13 +125,15 @@ whitelist object; it does not serialize arbitrary Compose or Docker data.
 |---|---|---|
 | Default PHP | `DEFAULT_PHP` passed to the `dashboard` service | Site default version, or `unknown` |
 | Service health | Parallel TCP/HTTP probes with 0.5-0.8 second timeouts | `up`, `down`, `not enabled`, or `unknown` |
-| PHP version | `PHP_VERSION` in the running `dashboard` container | Short version |
-| PHP extensions | `get_loaded_extensions()` | Sorted, de-duplicated list |
-| PHP limits | `ini_get()` for memory, execution, input, and upload limits | Key limits only |
+| PHP runtimes | `php_runtime` snapshots written by each `php*` entrypoint, plus live TCP state | Dashboard runtime first, then `php82`-`php85`; stopped runtimes report no snapshot |
+| PHP version | `PHP_VERSION` in the running container or snapshot | Short version |
+| PHP extensions | `get_loaded_extensions()` or snapshot | Sorted, de-duplicated list; missing extensions are marked against the union of all runtimes |
+| PHP limits | `ini_get()` or snapshot for memory, execution, input, and upload limits | Key limits only |
 | Nginx version | FastCGI `SERVER_SOFTWARE` | Version only |
 | MySQL versions | `SELECT VERSION()` over PDO when reachable | `unknown` when down or authentication fails |
 | MySQL databases | `information_schema.schemata` and table sizes | Name, size in bytes, system-schema flag |
-| Virtual hosts | Generated `config/nginx/conf.d/*.conf` | Skip `00-common.conf`; domain, root, PHP version |
+| Virtual hosts | Generated `config/nginx/conf.d/*.conf` | Skip `00-common.conf`; domain, resolved root, PHP version |
+| Site health | Parallel HEAD requests to `http://nginx/` with the vhost `Host` header, plus PHP state and document-root check | `up` for HTTP 200-399, `down` otherwise; a connected timeout is `unknown` |
 | Published ports | `DASHBOARD_*_PORT` variables passed to `dashboard` | Host `127.0.0.1` and container port |
 | Tool links | The same port variables | Local URLs only; no credentials |
 
@@ -141,6 +158,7 @@ when the collector cannot determine them.
   "php": [
     {
       "service": "dashboard",
+      "state": "up",
       "version": "8.3.37",
       "extensions": ["bcmath", "curl", "pdo_mysql"],
       "limits": {
@@ -151,6 +169,20 @@ when the collector cannot determine them.
         "post_max_size": "8M",
         "max_input_vars": "1000"
       }
+    },
+    {
+      "service": "php82",
+      "state": "up",
+      "version": "8.2.36",
+      "extensions": ["bcmath", "curl", "pdo_mysql"],
+      "limits": {"memory_limit": "2G"}
+    },
+    {
+      "service": "php85",
+      "state": "down",
+      "version": "unknown",
+      "extensions": [],
+      "limits": {}
     }
   ],
   "nginx": {"version": "1.30.8"},
@@ -177,7 +209,13 @@ when the collector cannot determine them.
       "domains": ["shop.test"],
       "root": "/var/www/shop/pub",
       "php": "8.3",
-      "file": "shop.test.conf"
+      "file": "shop.test.conf",
+      "health": {
+        "php_service": "php83",
+        "php": "up",
+        "root_exists": true,
+        "responds": {"state": "up", "code": 200}
+      }
     }
   ],
   "ports": [
@@ -196,8 +234,11 @@ inspect Docker, or open `.env`.
 
 ## Status freshness
 
-Every request performs live probes. There is no snapshot to go stale. Probes
-run in parallel and are capped at 800 milliseconds. MySQL queries run only after
+Every request performs live probes for service and site health. There is no
+cached service state to go stale. Probes run in parallel and are capped at
+800 milliseconds. PHP runtime snapshots are written at container start and are
+read only when that service is up, so a stopped runtime is reported as `down`
+without waiting on its files. MySQL queries run only after
 a successful TCP probe and use a one-second PDO timeout. A stack with stopped
 services returns in milliseconds and never reveals raw errors.
 
@@ -237,9 +278,15 @@ credentials.
   `MYSQL_ROOT_PASSWORD`; site PHP services and optional service passwords are
   never passed.
 - Passwords, tokens, DSNs, and exception text never enter the JSON.
-- Disabled service start commands are static strings derived from the service
-  inventory. The browser can display or copy them, but never executes them.
-- The dashboard tree and generated nginx configs are mounted read-only.
+- Disabled service start and log commands are static strings derived from the
+  service inventory. Core services use `./masterystack start <service>`;
+  optional services use `./masterystack optional <service> up` or
+  `./masterystack search <engine>`. The browser can display or copy them, but
+  never executes them.
+- The dashboard tree, generated nginx configs, `./data`, and the PHP runtime
+  snapshot volume are mounted read-only. Runtime snapshots are written by each
+  PHP entrypoint into a root-owned volume directory that the application user
+  cannot modify.
 - The page has no write actions, no file browser, no arbitrary command runner,
   and no CORS or external requests.
 - Send `Cache-Control: no-store` on HTML and JSON responses.
@@ -260,6 +307,8 @@ credentials.
 8. Add 15-second auto-refresh, manual refresh, local site/database search,
    copy actions, and display-only start commands. Done.
 9. Add a real dashboard screenshot using demo data. Done.
+10. Show every PHP runtime, per-site health, and copyable troubleshooting
+    hints. Done.
 
 Edit nginx templates, then regenerate `config/nginx/conf.d/00-common.conf`.
 Do not commit generated per-site vhosts. Keep generated site vhosts matching
@@ -278,6 +327,13 @@ their own domains ahead of the reject server.
 - An existing generated vhost, for example `http://custom.test/`, still works.
 - A stopped core service shows `down`; a stopped optional service shows
   `not enabled`.
+- Every running `php82`-`php85` entry has a version, extensions, and limits.
+  Stopping one runtime shows it as `down` and the dashboard response still
+  returns quickly.
+- A generated site reports its PHP state, document-root existence, and an HTTP
+  response code; a missing root or non-2xx/3xx response is visible in the UI.
+- The served `dashboard.js` contains display-only `./masterystack logs` and
+  `./masterystack start` hints.
 - A stack with MySQL stopped still returns the JSON quickly, with MySQL
   `version` and `databases` set to `unknown` and `null`.
 - The JSON contains no password, token, DSN, `.env` key, or exception text.

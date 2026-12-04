@@ -7,6 +7,7 @@ ARG GID=1000
 COPY --from=ghcr.io/mlocati/php-extension-installer:2.13.4 /usr/bin/install-php-extensions /usr/local/bin/
 COPY --from=composer:2.11.3 /usr/bin/composer /usr/local/bin/composer
 COPY docker-entrypoint.sh /usr/local/bin/mastery-php-entrypoint
+COPY runtime-info.php /usr/local/bin/mastery-runtime-info.php
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git unzip curl ca-certificates procps less nano nodejs npm msmtp-mta \

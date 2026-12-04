@@ -2,6 +2,16 @@
 declare(strict_types=1);
 
 const DASHBOARD_NGINX_CONF_DIR = '/var/www-dashboard-nginx';
+const DASHBOARD_PHP_RUNTIME_DIR = '/run/masterystack';
+const DASHBOARD_DATA_DIR = '/var/www';
+const DASHBOARD_PHP_LIMITS = [
+    'memory_limit',
+    'max_execution_time',
+    'max_input_time',
+    'upload_max_filesize',
+    'post_max_size',
+    'max_input_vars',
+];
 
 function dashboard_env_port(string $key, int $default): int
 {
@@ -153,6 +163,7 @@ function dashboard_php(): array
 
     return [
         'service' => 'dashboard',
+        'state' => 'up',
         'version' => PHP_VERSION,
         'extensions' => $extensions,
         'limits' => [
@@ -164,6 +175,64 @@ function dashboard_php(): array
             'max_input_vars' => ini_get('max_input_vars'),
         ],
     ];
+}
+
+function dashboard_php_runtime_parse(string $raw): ?array
+{
+    try {
+        $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+    } catch (Throwable) {
+        return null;
+    }
+    if (!is_array($data)) {
+        return null;
+    }
+
+    $extensions = array_values(array_filter($data['extensions'] ?? [], 'is_string'));
+    sort($extensions, SORT_STRING | SORT_FLAG_CASE);
+
+    $limits = [];
+    foreach (DASHBOARD_PHP_LIMITS as $key) {
+        if (isset($data['limits'][$key]) && is_string($data['limits'][$key])) {
+            $limits[$key] = $data['limits'][$key];
+        }
+    }
+
+    return [
+        'version' => is_string($data['version'] ?? null) ? $data['version'] : 'unknown',
+        'extensions' => $extensions,
+        'limits' => $limits,
+    ];
+}
+
+function dashboard_php_runtime_snapshot(string $version): ?array
+{
+    $file = DASHBOARD_PHP_RUNTIME_DIR . '/php-' . $version . '.json';
+    if (!is_file($file)) {
+        return null;
+    }
+
+    $raw = @file_get_contents($file);
+
+    return $raw === false ? null : dashboard_php_runtime_parse($raw);
+}
+
+function dashboard_php_runtimes(array $states): array
+{
+    $runtimes = [dashboard_php()];
+    foreach (['8.2' => 'php82', '8.3' => 'php83', '8.4' => 'php84', '8.5' => 'php85'] as $version => $service) {
+        $state = $states[$service] ?? 'unknown';
+        $snapshot = $state === 'up' ? dashboard_php_runtime_snapshot($version) : null;
+        $runtimes[] = [
+            'service' => $service,
+            'state' => $state,
+            'version' => $snapshot['version'] ?? 'unknown',
+            'extensions' => $snapshot['extensions'] ?? [],
+            'limits' => $snapshot['limits'] ?? [],
+        ];
+    }
+
+    return $runtimes;
 }
 
 function dashboard_nginx_version(): string
@@ -245,6 +314,23 @@ function dashboard_mysql(array $states): array
     return $result;
 }
 
+function dashboard_resolve_vars(?string $value, array $sets, int $depth = 0): ?string
+{
+    if ($value === null || $depth > 5) {
+        return $value;
+    }
+
+    $resolved = preg_replace_callback('/\$(\w+)/', static function (array $match) use ($sets): string {
+        return $sets['$' . $match[1]] ?? $match[0];
+    }, $value);
+
+    if ($resolved === null || $resolved === $value) {
+        return $resolved;
+    }
+
+    return dashboard_resolve_vars($resolved, $sets, $depth + 1);
+}
+
 function dashboard_parse_vhost(string $config): ?array
 {
     $config = preg_replace('/^\s*#.*$/m', '', $config) ?? $config;
@@ -263,22 +349,119 @@ function dashboard_parse_vhost(string $config): ?array
         return null;
     }
 
+    preg_match_all('/^\s*set\s+(\$\w+)\s+([^;]+);/m', $config, $setMatches, PREG_SET_ORDER);
+    $sets = [];
+    foreach ($setMatches as $set) {
+        $sets[$set[1]] = trim($set[2]);
+    }
+
     preg_match('/^\s*root\s+([^;]+);/m', $config, $root);
-    preg_match('/^\s*set\s+\$php\s+([^;]+);/m', $config, $php);
+    $rootPath = isset($root[1]) ? trim($root[1]) : null;
+    $rootPath = dashboard_resolve_vars($rootPath, $sets);
+
     $phpVersion = 'unknown';
-    if (isset($php[1]) && preg_match('/php(\d)(\d)/', $php[1], $phpMatch)) {
+    $phpTarget = $sets['$php'] ?? null;
+    if (is_string($phpTarget) && preg_match('/php(\d)(\d)/', $phpTarget, $phpMatch)) {
         $phpVersion = $phpMatch[1] . '.' . $phpMatch[2];
     }
 
     return [
         'domain' => $domains[0],
         'domains' => $domains,
-        'root' => isset($root[1]) ? trim($root[1]) : null,
+        'root' => $rootPath,
         'php' => $phpVersion,
     ];
 }
 
-function dashboard_vhosts(): ?array
+function dashboard_vhost_php_service(array $vhost): string
+{
+    $php = $vhost['php'] ?? '';
+    if (!is_string($php) || preg_match('/^8\.[2-5]$/', $php) !== 1) {
+        return 'unknown';
+    }
+
+    return 'php' . str_replace('.', '', $php);
+}
+
+function dashboard_probe_sites(array $vhosts): array
+{
+    if (!function_exists('curl_multi_init') || $vhosts === []) {
+        return [];
+    }
+
+    $multi = curl_multi_init();
+    $handles = [];
+
+    foreach ($vhosts as $index => $vhost) {
+        $ch = curl_init();
+        curl_setopt_array($ch, [
+            CURLOPT_URL => 'http://nginx/',
+            CURLOPT_NOBODY => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT_MS => 500,
+            CURLOPT_TIMEOUT_MS => 1000,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0,
+            CURLOPT_USERAGENT => 'MasteryStack dashboard',
+            CURLOPT_HTTPHEADER => ['Host: ' . $vhost['domain'], 'Connection: close'],
+        ]);
+        curl_multi_add_handle($multi, $ch);
+        $handles[$index] = $ch;
+    }
+
+    do {
+        $status = curl_multi_exec($multi, $active);
+        if ($active) {
+            curl_multi_select($multi, 0.1);
+        }
+    } while ($active && $status === CURLM_OK);
+
+    while (curl_multi_info_read($multi) !== false) {
+    }
+
+    $results = [];
+    foreach ($handles as $index => $ch) {
+        $results[$index] = [
+            'errno' => curl_errno($ch),
+            'code' => (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE),
+        ];
+        curl_multi_remove_handle($multi, $ch);
+        curl_close($ch);
+    }
+    curl_multi_close($multi);
+
+    return $results;
+}
+
+function dashboard_site_health(array $vhost, array $states, array $probe): array
+{
+    $phpService = dashboard_vhost_php_service($vhost);
+    $root = $vhost['root'] ?? null;
+    $rootExists = null;
+    if (is_string($root) && ($root === DASHBOARD_DATA_DIR || str_starts_with($root, DASHBOARD_DATA_DIR . '/'))) {
+        $rootExists = is_dir($root);
+    }
+
+    $errno = $probe['errno'] ?? null;
+    $code = (int) ($probe['code'] ?? 0);
+    if ($errno === 0) {
+        $responds = ($code >= 200 && $code < 400) ? 'up' : 'down';
+    } elseif ($errno === 28) {
+        $responds = 'unknown';
+    } else {
+        $responds = 'down';
+    }
+
+    return [
+        'php_service' => $phpService,
+        'php' => $states[$phpService] ?? 'unknown',
+        'root_exists' => $rootExists,
+        'responds' => ['state' => $responds, 'code' => $code],
+    ];
+}
+
+function dashboard_vhosts(array $states): ?array
 {
     if (!is_dir(DASHBOARD_NGINX_CONF_DIR)) {
         return null;
@@ -300,6 +483,11 @@ function dashboard_vhosts(): ?array
         }
     }
     usort($vhosts, static fn (array $a, array $b): int => strcmp($a['domain'], $b['domain']));
+
+    $probes = dashboard_probe_sites($vhosts);
+    foreach (array_keys($vhosts) as $index) {
+        $vhosts[$index]['health'] = dashboard_site_health($vhosts[$index], $states, $probes[$index] ?? []);
+    }
 
     return $vhosts;
 }
@@ -369,11 +557,11 @@ function dashboard_collect(): array
     return [
         'generated_at' => gmdate('c'),
         'default_php' => dashboard_default_php(),
-        'php' => [dashboard_php()],
+        'php' => dashboard_php_runtimes($states),
         'nginx' => ['version' => dashboard_nginx_version()],
         'services' => $services,
         'mysql' => dashboard_mysql($states),
-        'vhosts' => dashboard_vhosts(),
+        'vhosts' => dashboard_vhosts($states),
         'ports' => dashboard_published_ports($catalog),
         'links' => dashboard_links(),
     ];
@@ -389,6 +577,16 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
 
     $vhost = dashboard_parse_vhost("server {\n    server_name shop.test www.shop.test;\n    root /var/www/shop/pub;\n    set \$php php83:9000;\n}");
     $check($vhost !== null && $vhost['domain'] === 'shop.test' && $vhost['php'] === '8.3' && $vhost['root'] === '/var/www/shop/pub', 'vhost parse');
+
+    $vhost = dashboard_parse_vhost("server {\n    server_name mag.test;\n    set \$MAGE_ROOT /var/www/mag;\n    root \$MAGE_ROOT/pub;\n    set \$php php84:9000;\n}");
+    $check($vhost !== null && $vhost['root'] === '/var/www/mag/pub' && $vhost['php'] === '8.4', 'vhost variable resolution');
+    $check(dashboard_vhost_php_service(['php' => '8.5']) === 'php85', 'vhost PHP service');
+
+    $runtime = dashboard_php_runtime_parse('{"version":"8.2.36","extensions":["zip","bcmath"],"limits":{"memory_limit":"2G","unexpected":"x"}}');
+    $check($runtime !== null && $runtime['version'] === '8.2.36' && $runtime['extensions'] === ['bcmath', 'zip'] && $runtime['limits'] === ['memory_limit' => '2G'], 'runtime snapshot parse');
+
+    $health = dashboard_site_health(['php' => '8.3', 'root' => '/outside'], ['php83' => 'down'], ['errno' => 7, 'code' => 0]);
+    $check($health['php'] === 'down' && $health['root_exists'] === null && $health['responds']['state'] === 'down', 'site health');
 
     $core = ['kind' => 'core', 'probe' => ['type' => 'tcp']];
     $optional = ['kind' => 'optional', 'probe' => ['type' => 'tcp']];

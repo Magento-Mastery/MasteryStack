@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-04
+
+### Added
+
+- Dashboard PHP section now lists every runtime (`php82`-`php85` plus the dashboard runtime), with per-runtime status, version, limits, and extensions. Extensions missing from the selected runtime are marked against the union of all runtimes.
+- Dashboard sites now show live health: PHP upstream state, document-root existence, and the vhost HTTP response code.
+- Dashboard attention items now include copyable start and log commands for the correct core, optional, or search Compose group. Commands are displayed only and never executed.
+- PHP entrypoints write version, extension, and limit snapshots to a shared `php_runtime` volume; the dashboard reads it read-only and only while the runtime is up.
+
+### Security
+
+- The dashboard mounts `./data` read-only for document-root checks and mounts the root-owned PHP runtime snapshot volume read-only. Site applications cannot write snapshots.
+
+## [1.1.0] - 2026-12-04
+
 ### Added
 
 - Read-only status dashboard at `http://localhost` with live service health, PHP runtime details, database inventory, generated vhosts, local search, and a raw JSON endpoint. Only `localhost` and `127.0.0.1` are served; other unmatched hosts return `404`.
@@ -62,5 +77,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Set `.env` to mode `600` and defaulted PHP to UTC.
 - Added private vulnerability reporting guidance and a hardening checklist.
 
-[Unreleased]: https://github.com/Magento-Mastery/MasteryStack/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Magento-Mastery/MasteryStack/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Magento-Mastery/MasteryStack/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/Magento-Mastery/MasteryStack/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Magento-Mastery/MasteryStack/releases/tag/v1.0.0

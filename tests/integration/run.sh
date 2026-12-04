@@ -17,31 +17,40 @@ s=socket.socket(); s.bind(('127.0.0.1',0)); print(s.getsockname()[1]); s.close()
 PY
 }
 
+set_env() {
+  local key=$1 value=$2
+  if grep -q "^${key}=" "$TEST_ENV_FILE"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "$TEST_ENV_FILE"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$TEST_ENV_FILE"
+  fi
+}
+
+env_get() { sed -n "s/^$1=//p" "$TEST_ENV_FILE" | head -n1; }
+
 make_env() {
   cp "$ROOT_DIR/.env.example" "$TEST_ENV_FILE"
-  cat >> "$TEST_ENV_FILE" <<ENV
-HTTP_PORT=$(pick_free_port)
-MYSQL80_PORT=$(pick_free_port)
-MYSQL84_PORT=$(pick_free_port)
-PHPMYADMIN_PORT=$(pick_free_port)
-MAILPIT_HTTP_PORT=$(pick_free_port)
-MAILPIT_SMTP_PORT=$(pick_free_port)
-ES_PORT=$(pick_free_port)
-OS_PORT=$(pick_free_port)
-KIBANA_PORT=$(pick_free_port)
-OS_DASHBOARDS_PORT=$(pick_free_port)
-REDIS_PORT=$(pick_free_port)
-RABBITMQ_PORT=$(pick_free_port)
-RABBITMQ_MANAGEMENT_PORT=$(pick_free_port)
-VALKEY_PORT=$(pick_free_port)
-NODE_PORT=$(pick_free_port)
-PORTAINER_PORT=$(pick_free_port)
-MYSQL_ROOT_PASSWORD=testroot
-REDIS_PASSWORD=testredis
-RABBITMQ_USER=test
-RABBITMQ_PASSWORD=testmq
-XDEBUG_MODE=debug
-ENV
+  set_env HTTP_PORT "$(pick_free_port)"
+  set_env MYSQL80_PORT "$(pick_free_port)"
+  set_env MYSQL84_PORT "$(pick_free_port)"
+  set_env PHPMYADMIN_PORT "$(pick_free_port)"
+  set_env MAILPIT_HTTP_PORT "$(pick_free_port)"
+  set_env MAILPIT_SMTP_PORT "$(pick_free_port)"
+  set_env ES_PORT "$(pick_free_port)"
+  set_env OS_PORT "$(pick_free_port)"
+  set_env KIBANA_PORT "$(pick_free_port)"
+  set_env OS_DASHBOARDS_PORT "$(pick_free_port)"
+  set_env REDIS_PORT "$(pick_free_port)"
+  set_env RABBITMQ_PORT "$(pick_free_port)"
+  set_env RABBITMQ_MANAGEMENT_PORT "$(pick_free_port)"
+  set_env VALKEY_PORT "$(pick_free_port)"
+  set_env NODE_PORT "$(pick_free_port)"
+  set_env PORTAINER_PORT "$(pick_free_port)"
+  set_env MYSQL_ROOT_PASSWORD testroot
+  set_env REDIS_PASSWORD testredis
+  set_env RABBITMQ_USER test
+  set_env RABBITMQ_PASSWORD testmq
+  set_env XDEBUG_MODE debug
 }
 
 wait_http() {
@@ -62,7 +71,8 @@ run_smoke() {
   (cd "$ROOT_DIR" && docker compose -f docker-compose.yml -f compose/optional.yml --profile redis --profile rabbitmq --profile valkey --profile mailhog --profile node config --quiet) && ok smoke.compose.optional valid || fail smoke.compose.optional invalid
   (cd "$ROOT_DIR" && bash -n masterystack bin/mastery bin/dev install.sh start.sh stop.sh scripts/db-backup.sh scripts/db-restore.sh) && ok smoke.bash.syntax ok || fail smoke.bash.syntax failed
   if check_cmd shellcheck; then
-    (cd "$ROOT_DIR" && shellcheck -S warning masterystack bin/mastery bin/dev scripts/*.sh install.sh start.sh stop.sh) && ok smoke.shellcheck ok || fail smoke.shellcheck failed
+    (cd "$ROOT_DIR" && shellcheck -S warning masterystack bin/mastery bin/dev scripts/*.sh install.sh start.sh stop.sh tests/integration/run.sh tests/integration/lib/common.sh) && ok smoke.shellcheck ok || fail smoke.shellcheck failed
+    (cd "$ROOT_DIR" && shellcheck -s sh config/php/docker-entrypoint.sh) && ok smoke.shellcheck.entrypoint ok || fail smoke.shellcheck.entrypoint failed
   else
     skip smoke.shellcheck "shellcheck not installed"
   fi
@@ -86,7 +96,7 @@ test_php() {
     out=$(dc exec -T "$svc" php -v 2>&1 | head -1 || true)
     [[ "$out" == *"PHP $ver"* ]] && ok "php.$svc.version" "$out" || fail "php.$svc.version" "$out"
     for ext in bcmath gd intl mysqli opcache pdo_mysql redis soap sodium xsl zip xdebug; do
-      dc exec -T "$svc" php -m | grep -qi "^$ext$" && ok "php.$svc.ext.$ext" present || fail "php.$svc.ext.$ext" missing
+      dc exec -T "$svc" php -m | grep -qiE "^(Zend )?$ext$" && ok "php.$svc.ext.$ext" present || fail "php.$svc.ext.$ext" missing
     done
     dc exec -T "$svc" composer --version >/tmp/ms-$svc-composer.log 2>&1 && ok "php.$svc.composer" "$(tail -1 /tmp/ms-$svc-composer.log)" || fail "php.$svc.composer" "$(tail -5 /tmp/ms-$svc-composer.log)"
   done
@@ -110,10 +120,10 @@ test_redis() {
 
 test_mailpit() {
   stack_up_core
-  wait_http "http://127.0.0.1:$(grep MAILPIT_HTTP_PORT $TEST_ENV_FILE | cut -d= -f2)/api/v1/messages" mailpit.api 30 || true
+  wait_http "http://127.0.0.1:$(env_get MAILPIT_HTTP_PORT)/api/v1/messages" mailpit.api 30 || true
   dc exec -T php83 php -r 'mail("test@example.test","ms","hello");' >/tmp/ms-mail.log 2>&1 && ok mailpit.php_mail sent || fail mailpit.php_mail "$(cat /tmp/ms-mail.log)"
   sleep 2
-  curl -fsS "http://127.0.0.1:$(grep MAILPIT_HTTP_PORT $TEST_ENV_FILE | cut -d= -f2)/api/v1/messages" >/tmp/ms-mailpit.json 2>&1 && grep -q '"messages"' /tmp/ms-mailpit.json && ok mailpit.received ok || fail mailpit.received "$(tail -5 /tmp/ms-mailpit.json)"
+  curl -fsS "http://127.0.0.1:$(env_get MAILPIT_HTTP_PORT)/api/v1/messages" >/tmp/ms-mailpit.json 2>&1 && grep -q '"messages"' /tmp/ms-mailpit.json && ok mailpit.received ok || fail mailpit.received "$(tail -5 /tmp/ms-mailpit.json)"
 }
 
 test_node() {
@@ -124,13 +134,13 @@ test_node() {
 
 http_code() {
   local host=$1 path=$2
-  curl -sS -o /tmp/ms-body -w '%{http_code}' -H "Host: $host" "http://127.0.0.1:$(grep HTTP_PORT $TEST_ENV_FILE | cut -d= -f2)$path"
+  curl -sS -o /tmp/ms-body -w '%{http_code}' -H "Host: $host" "http://127.0.0.1:$(env_get HTTP_PORT)$path"
 }
 
 add_site() {
   local domain=$1 type=$2 php=$3 folder=$4
   mkdir -p "$ROOT_DIR/data/$folder"
-  (cd "$ROOT_DIR" && ./bin/mastery site add "$domain" "$type" "$php" "$folder" >/tmp/ms-site-add.log 2>&1) || return 1
+  (cd "$ROOT_DIR" && SKIP_HOSTS=1 ./bin/mastery site add "$domain" "$type" "$php" "$folder" >/tmp/ms-site-add.log 2>&1) || return 1
   # remove hosts sudo effect not needed in container test; use Host header
   return 0
 }

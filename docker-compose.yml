@@ -2,6 +2,7 @@ name: mastery-stack
 
 # Core services: web, PHP-FPM, MySQL and mail catcher.
 # Optional search engines live in compose/search.yml.
+# External images are pinned to tested versions; see docs/dependencies.md.
 
 x-php: &php
   restart: unless-stopped
@@ -31,7 +32,7 @@ x-php: &php
 
 services:
   nginx:
-    image: nginx:stable-alpine
+    image: nginx:1.30.8-alpine
     restart: unless-stopped
     ports:
       - "127.0.0.1:${HTTP_PORT:-80}:80"
@@ -50,7 +51,7 @@ services:
     image: mastery-stack/php:8.2
     build:
       context: ./config/php
-      args: { PHP_VERSION: "8.2", UID: "${HOST_UID}", GID: "${HOST_GID}" }
+      args: { PHP_VERSION: "8.2.36", UID: "${HOST_UID}", GID: "${HOST_GID}" }
     volumes:
       - ./data:/var/www
       - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
@@ -62,7 +63,7 @@ services:
     image: mastery-stack/php:8.3
     build:
       context: ./config/php
-      args: { PHP_VERSION: "8.3", UID: "${HOST_UID}", GID: "${HOST_GID}" }
+      args: { PHP_VERSION: "8.3.37", UID: "${HOST_UID}", GID: "${HOST_GID}" }
     volumes:
       - ./data:/var/www
       - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
@@ -74,7 +75,7 @@ services:
     image: mastery-stack/php:8.4
     build:
       context: ./config/php
-      args: { PHP_VERSION: "8.4", UID: "${HOST_UID}", GID: "${HOST_GID}" }
+      args: { PHP_VERSION: "8.4.28", UID: "${HOST_UID}", GID: "${HOST_GID}" }
     volumes:
       - ./data:/var/www
       - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
@@ -86,7 +87,7 @@ services:
     image: mastery-stack/php:8.5
     build:
       context: ./config/php
-      args: { PHP_VERSION: "8.5", UID: "${HOST_UID}", GID: "${HOST_GID}" }
+      args: { PHP_VERSION: "8.5.13", UID: "${HOST_UID}", GID: "${HOST_GID}" }
     volumes:
       - ./data:/var/www
       - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
@@ -94,7 +95,7 @@ services:
       - composer_cache:/cache/composer
 
   mysql80:
-    image: mysql:8.0
+    image: mysql:8.0.46
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
@@ -120,7 +121,7 @@ services:
     networks: [local]
 
   mysql84:
-    image: mysql:8.4
+    image: mysql:8.4.13
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
@@ -146,7 +147,7 @@ services:
     networks: [local]
 
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.34.1
     restart: unless-stopped
     ports:
       - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"
@@ -165,7 +166,7 @@ services:
 
   mailhog:
     profiles: ["mailhog"]
-    image: mailhog/mailhog
+    image: mailhog/mailhog:v1.0.1
     restart: unless-stopped
     ports:
       - "127.0.0.1:${MAILHOG_HTTP_PORT:-8026}:8025"
@@ -178,7 +179,7 @@ services:
     networks: [local]
 
   phpmyadmin:
-    image: phpmyadmin:latest
+    image: phpmyadmin:5.2.3
     restart: unless-stopped
     depends_on: [mysql80, mysql84]
     ports:
@@ -205,7 +206,7 @@ services:
 
   node:
     profiles: ["node"]
-    image: node:${NODE_VERSION:-22}-alpine
+    image: node:${NODE_VERSION:-22.23.5}-alpine
     working_dir: /var/www
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     init: true
@@ -227,7 +228,7 @@ services:
     networks: [local]
 
   portainer:
-    image: portainer/portainer-ce:latest
+    image: portainer/portainer-ce:2.45.4
     restart: unless-stopped
     ports:
       - "127.0.0.1:${PORTAINER_PORT:-9443}:9443"

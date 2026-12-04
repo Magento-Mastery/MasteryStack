@@ -8,7 +8,6 @@ REPORT_FILE="${REPORT_FILE:-$REPORT_DIR/report-$TIMESTAMP.md}"
 JSON_FILE="${JSON_FILE:-$REPORT_DIR/report-$TIMESTAMP.json}"
 PROJECT_NAME="${PROJECT_NAME:-masterystack-test-$TIMESTAMP}"
 TEST_ENV_FILE="${TEST_ENV_FILE:-$REPORT_DIR/.env.test.$TIMESTAMP}"
-COMPOSE_BASE="docker compose -p $PROJECT_NAME --env-file $TEST_ENV_FILE -f docker-compose.yml -f compose/search.yml -f compose/optional.yml"
 
 mkdir -p "$REPORT_DIR"
 RESULTS=()
@@ -50,10 +49,10 @@ print(out)
 PY
 }
 
-dc() { (cd "$ROOT_DIR" && eval "$COMPOSE_BASE $*"); }
+dc() { (cd "$ROOT_DIR" && docker compose -p "$PROJECT_NAME" --env-file "$TEST_ENV_FILE" -f docker-compose.yml -f compose/search.yml -f compose/optional.yml "$@"); }
 
 cleanup() {
   log "Cleanup..."
-  (cd "$ROOT_DIR" && eval "$COMPOSE_BASE down -v --remove-orphans" >/dev/null 2>&1) || true
+  dc down -v --remove-orphans >/dev/null 2>&1 || true
   rm -f "$TEST_ENV_FILE"
 }

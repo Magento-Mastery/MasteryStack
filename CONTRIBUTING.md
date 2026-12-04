@@ -68,6 +68,7 @@ bash -n masterystack bin/mastery bin/dev install.sh start.sh stop.sh scripts/*.s
 # ShellCheck (install it if needed)
 shellcheck -S warning masterystack bin/mastery bin/dev scripts/*.sh install.sh start.sh stop.sh \
   tests/integration/run.sh tests/integration/lib/common.sh
+shellcheck -s sh config/php/docker-entrypoint.sh
 ```
 
 For service changes, also start the affected service and check it manually:

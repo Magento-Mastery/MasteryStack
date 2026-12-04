@@ -58,7 +58,7 @@ flowchart TB
 | `nginx` | One vhost per site, PHP-FPM upstream selection, upload limits, default 404 | `config/nginx/` |
 | `php82`–`php85` | PHP-FPM workers with Composer, Xdebug, OPcache, and shared extensions | `data/`, images |
 | `mysql80`, `mysql84` | MySQL 8.0 and 8.4, root access, `utf8mb4` | named volumes |
-| `mailpit` | SMTP catcher and web UI for local email | named volume / in-memory |
+| `mailpit` | SMTP catcher and web UI for local email | in-memory |
 | `phpmyadmin` | Database UI | stateless |
 | `portainer` | Docker management UI | `portainer_data` |
 
@@ -100,4 +100,4 @@ Search and optional services are never started by `./masterystack start`. Start 
 | `composer_cache`, `npm_cache` | Package caches |
 | `portainer_data` | Portainer configuration |
 
-Project files are not in named volumes. They live on the host in `data/` and `dump/`. `docker compose down -v` deletes the named volumes, including database and search data.
+Project files are not in named volumes. They live on the host in `data/` and `dump/`. `docker compose down -v` with only `docker-compose.yml` removes core volumes; search and optional volumes require loading their Compose files. See [Reset services or volumes](../guide/troubleshooting.md#reset-services-or-volumes-destructive).

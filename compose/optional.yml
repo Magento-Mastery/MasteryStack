@@ -1,13 +1,13 @@
 # Optional caching/messaging services. NOT loaded by bin/mastery by default.
-# Start explicitly:
-#   docker compose -f docker-compose.yml -f compose/optional.yml --profile redis up -d
-#   docker compose -f docker-compose.yml -f compose/optional.yml --profile rabbitmq up -d
-#   docker compose -f docker-compose.yml -f compose/optional.yml --profile valkey up -d
+# Start explicitly (target the service so core services are not started):
+#   docker compose -f docker-compose.yml -f compose/optional.yml --profile redis up -d redis
+#   docker compose -f docker-compose.yml -f compose/optional.yml --profile rabbitmq up -d rabbitmq
+#   docker compose -f docker-compose.yml -f compose/optional.yml --profile valkey up -d valkey
 
 services:
   redis:
     profiles: ["redis"]
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine
     restart: unless-stopped
     command: >
       redis-server --appendonly yes
@@ -34,7 +34,7 @@ services:
 
   rabbitmq:
     profiles: ["rabbitmq"]
-    image: rabbitmq:3-management-alpine
+    image: rabbitmq:3.13.7-management-alpine
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-mastery}
@@ -59,7 +59,7 @@ services:
 
   valkey:
     profiles: ["valkey"]
-    image: valkey/valkey:8-alpine
+    image: valkey/valkey:8.1.12-alpine
     restart: unless-stopped
     command: >
       valkey-server --appendonly yes

@@ -1,5 +1,8 @@
 # Local environment — may contain secrets, never commit it
 .env
+.env.*
+!.env.example
+!.env.profiles/
 
 # Projects and database dumps live here at runtime
 /data/*

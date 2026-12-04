@@ -61,21 +61,26 @@
   const REFRESH_MS = 15000;
   const searchState = { sites: '', databases: '' };
   const startCommands = {
-    mailhog: 'docker compose -f docker-compose.yml --profile mailhog up -d mailhog',
-    node: 'docker compose -f docker-compose.yml --profile node up -d node',
-    redis: 'docker compose -f docker-compose.yml -f compose/optional.yml --profile redis up -d redis',
-    rabbitmq:
-      'docker compose -f docker-compose.yml -f compose/optional.yml --profile rabbitmq up -d rabbitmq',
-    valkey:
-      'docker compose -f docker-compose.yml -f compose/optional.yml --profile valkey up -d valkey',
-    opensearch:
-      'docker compose -f docker-compose.yml -f compose/search.yml --profile opensearch up -d opensearch',
-    'opensearch-dashboards':
-      'docker compose -f docker-compose.yml -f compose/search.yml --profile opensearch up -d opensearch-dashboards',
-    elasticsearch:
-      'docker compose -f docker-compose.yml -f compose/search.yml --profile elasticsearch up -d elasticsearch',
-    kibana:
-      'docker compose -f docker-compose.yml -f compose/search.yml --profile elasticsearch up -d kibana',
+    nginx: './masterystack start nginx',
+    dashboard: './masterystack start dashboard',
+    php82: './masterystack start php82',
+    php83: './masterystack start php83',
+    php84: './masterystack start php84',
+    php85: './masterystack start php85',
+    mysql80: './masterystack start mysql80',
+    mysql84: './masterystack start mysql84',
+    mailpit: './masterystack start mailpit',
+    phpmyadmin: './masterystack start phpmyadmin',
+    portainer: './masterystack start portainer',
+    mailhog: './masterystack optional mailhog up',
+    node: './masterystack optional node up',
+    redis: './masterystack optional redis up',
+    rabbitmq: './masterystack optional rabbitmq up',
+    valkey: './masterystack optional valkey up',
+    opensearch: './masterystack search opensearch',
+    'opensearch-dashboards': './masterystack search opensearch',
+    elasticsearch: './masterystack search elasticsearch',
+    kibana: './masterystack search elasticsearch',
   };
 
   const main = document.getElementById('main');
@@ -512,11 +517,28 @@
       );
       const list = node('ul', 'attention-list');
       problems.forEach((service) => {
-        const item = node('li');
+        const item = node('li', 'attention-item');
+        const head = node('div', 'attention-head');
         const name = node('span', 'service-name');
         name.append(node('span', 'service-label', labelForService(service.name)));
         name.append(node('span', 'service-meta', service.name));
-        item.append(name, statusBadge(service.state));
+        head.append(name, statusBadge(service.state));
+        item.append(head);
+
+        const hints = node('div', 'attention-hints');
+        hints.append(
+          commandBlock(
+            startCommands[service.name] || `./masterystack start ${service.name}`,
+            `Copy start command for ${labelForService(service.name)}`
+          )
+        );
+        hints.append(
+          commandBlock(
+            `./masterystack logs ${service.name}`,
+            `Copy logs command for ${labelForService(service.name)}`
+          )
+        );
+        item.append(hints);
         list.append(item);
       });
       parts.push(list);

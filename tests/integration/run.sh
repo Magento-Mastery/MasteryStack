@@ -6,7 +6,7 @@ source "$SCRIPT_DIR/lib/common.sh"
 
 STACK_UP=0
 TARGETS=("$@")
-[[ ${#TARGETS[@]} -gt 0 ]] || TARGETS=(smoke php nginx mysql redis mailpit node custom laravel symfony wordpress magento xdebug)
+[[ ${#TARGETS[@]} -gt 0 ]] || TARGETS=(smoke php nginx dashboard mysql redis mailpit node custom laravel symfony wordpress magento xdebug)
 
 trap 'write_report; [[ ${KEEP_STACK:-0} -eq 1 ]] || cleanup' EXIT
 
@@ -82,7 +82,7 @@ stack_up_core() {
   [[ $STACK_UP -eq 1 ]] && return 0
   make_env
   log "Starting core stack ($PROJECT_NAME)"
-  dc up -d --build nginx mysql80 mysql84 mailpit php82 php83 php84 php85
+  dc up -d --build nginx dashboard mysql80 mysql84 mailpit php82 php83 php84 php85
   STACK_UP=1
   sleep 5
   dc ps
@@ -156,10 +156,64 @@ echo "CUSTOM_OK|".PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION."|".(extension_loaded(
 PHP
   add_site $d custom 8.3 $pdir
   dc exec -T nginx nginx -s reload >/dev/null 2>&1 || true
+  sleep 1
   code=$(http_code $d /)
   body=$(cat /tmp/ms-body)
   [[ "$code" == 200 && "$body" == CUSTOM_OK*8.3* ]] && ok nginx.custom.route "$body" || fail nginx.custom.route "code=$code body=$body"
   dc exec -T php83 test -f "/var/www/$pdir/public/write.txt" && ok custom.permissions ok || fail custom.permissions "write.txt missing"
+}
+
+test_dashboard() {
+  stack_up_core
+  local port url code vd=dashboard-vhost.test vdir=ms-dashboard-vhost
+  port=$(env_get HTTP_PORT)
+  url="http://127.0.0.1:$port"
+
+  code=$(curl -sS -o /tmp/ms-dash.html -w '%{http_code}' -H 'Host: localhost' "$url/")
+  [[ "$code" == 200 ]] && grep -qi 'MasteryStack' /tmp/ms-dash.html \
+    && ok dashboard.http "HTTP $code" || fail dashboard.http "HTTP $code"
+
+  code=$(curl -sS -o /tmp/ms-dash.json -w '%{http_code}' -H 'Host: localhost' "$url/dashboard.php")
+  if [[ "$code" == 200 ]] && python3 -c 'import json,sys; json.load(open(sys.argv[1]))' /tmp/ms-dash.json 2>/dev/null; then
+    ok dashboard.json "HTTP $code valid JSON"
+  else
+    fail dashboard.json "HTTP $code invalid JSON"
+  fi
+
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: evil.example' "$url/")
+  [[ "$code" == 404 ]] && ok dashboard.host.rejected "$code" || fail dashboard.host.rejected "expected 404, got $code"
+
+  dc --profile redis up -d redis >/dev/null 2>&1 || true
+  dc --profile redis stop redis >/dev/null 2>&1 || true
+  sleep 2
+  code=$(curl -sS -o /tmp/ms-dash-stopped.json -w '%{http_code}' -H 'Host: localhost' "$url/dashboard.php")
+  if [[ "$code" == 200 ]] && python3 -c '
+import json, sys
+data = json.load(open(sys.argv[1]))
+redis = next((s for s in data.get("services", []) if s.get("name") == "redis"), None)
+assert redis is not None and redis.get("state") in ("not enabled", "down", "unknown"), redis
+' /tmp/ms-dash-stopped.json 2>/tmp/ms-dash-stopped.err; then
+    ok dashboard.optional_stopped "HTTP $code, redis state reported"
+  else
+    fail dashboard.optional_stopped "HTTP $code $(tail -1 /tmp/ms-dash-stopped.err 2>/dev/null)"
+  fi
+
+  if grep -qiE 'testroot|testredis|testmq|MYSQL_ROOT_PASSWORD' /tmp/ms-dash.html /tmp/ms-dash.json; then
+    fail dashboard.secrets "credential material in output"
+  else
+    ok dashboard.secrets "no passwords in output"
+  fi
+
+  mkdir -p "$ROOT_DIR/data/$vdir/public"
+  printf '<?php echo "DASHBOARD_VHOST_OK";' > "$ROOT_DIR/data/$vdir/public/index.php"
+  add_site "$vd" custom 8.3 "$vdir" || fail dashboard.vhost "could not add site"
+  dc exec -T nginx nginx -s reload >/dev/null 2>&1 || true
+  sleep 1
+  code=$(curl -sS -o /tmp/ms-dash-vhost -w '%{http_code}' -H "Host: $vd" "$url/")
+  [[ "$code" == 200 && "$(cat /tmp/ms-dash-vhost)" == *DASHBOARD_VHOST_OK* ]] \
+    && ok dashboard.vhost "generated vhost routes" || fail dashboard.vhost "HTTP $code $(cat /tmp/ms-dash-vhost)"
+  rm -f "$ROOT_DIR/config/nginx/conf.d/$vd.conf"
+  dc exec -T nginx nginx -s reload >/dev/null 2>&1 || true
 }
 
 test_xdebug() {
@@ -181,6 +235,7 @@ main() {
       mailpit) test_mailpit ;;
       node) test_node ;;
       nginx|custom) test_nginx_custom ;;
+      dashboard) test_dashboard ;;
       xdebug) test_xdebug ;;
       laravel|symfony|wordpress|magento) skip "app.$t" "full app install not executed in this quick suite; scaffold only" ;;
       *) skip "target.$t" "unknown target" ;;

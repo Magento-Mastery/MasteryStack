@@ -41,7 +41,7 @@ Stop rebuilding the same local PHP stack for every project. MasteryStack gives y
 
 ## Dashboard
 
-`http://localhost` serves a read-only console for the stack. It refreshes service health every 15 seconds while visible, includes a manual refresh button, filters sites and databases, copies connection details and CLI commands, and shows the exact Docker Compose command for any optional service you have not enabled. The page only displays commands; it never executes them.
+`http://localhost` serves a read-only console for the stack. It refreshes every 15 seconds while visible, includes a manual refresh button, filters sites and databases, and copies connection details. The PHP section switches between all four runtimes and marks extensions missing from the selected one. Sites show live health: PHP upstream state, document-root existence, and the vhost HTTP response. Services that need attention include copyable logs and start commands for their Compose group. The page only displays commands; it never executes them.
 
 <p align="center">
   <img src="docs/images/dashboard.png" alt="MasteryStack dashboard showing service health, services, PHP runtime, databases, and sites" width="960">

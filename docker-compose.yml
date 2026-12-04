@@ -38,6 +38,7 @@ services:
       - "127.0.0.1:${HTTP_PORT:-80}:80"
     volumes:
       - ./data:/var/www:ro
+      - ./dashboard:/var/www-dashboard:ro
       - ./config/nginx/conf.d:/etc/nginx/conf.d:ro
     deploy:
       resources:
@@ -66,6 +67,7 @@ services:
       args: { PHP_VERSION: "8.3.37", UID: "${HOST_UID}", GID: "${HOST_GID}" }
     volumes:
       - ./data:/var/www
+      - ./dashboard:/var/www-dashboard:ro
       - ./config/php/php.ini:/usr/local/etc/php/conf.d/zz-custom.ini:ro
       - ./config/php/8.3/php.ini:/usr/local/etc/php/conf.d/zz-version.ini:ro
       - composer_cache:/cache/composer

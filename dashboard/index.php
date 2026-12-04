@@ -251,7 +251,7 @@ header('Cache-Control: no-store');
         <div class="section-head">
           <div>
             <h2 id="sites-title">Sites</h2>
-            <p class="section-lead">Virtual hosts generated in <code>config/nginx/conf.d</code>, read-only from the dashboard service.</p>
+            <p class="section-lead">Virtual hosts generated in <code>config/nginx/conf.d</code>, read-only from the dashboard service, with a live health check.</p>
           </div>
           <div class="section-tools">
             <label class="search">
@@ -262,17 +262,18 @@ header('Cache-Control: no-store');
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Virtual hosts table">
           <table class="table">
-            <caption class="sr-only">Virtual hosts with domain, document root, PHP version, and action</caption>
+            <caption class="sr-only">Virtual hosts with domain, document root, PHP version, health, and action</caption>
             <thead>
               <tr>
                 <th scope="col">Domain</th>
                 <th scope="col">Root</th>
                 <th scope="col">PHP</th>
+                <th scope="col">Health</th>
                 <th scope="col">Action</th>
               </tr>
             </thead>
             <tbody data-sites>
-              <tr><td colspan="4" class="empty">Loading sites…</td></tr>
+              <tr><td colspan="5" class="empty">Loading sites…</td></tr>
             </tbody>
           </table>
         </div>

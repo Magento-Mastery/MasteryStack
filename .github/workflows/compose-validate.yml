@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
@@ -54,6 +54,18 @@ jobs:
             tests/integration/run.sh tests/integration/lib/common.sh
       - name: Check POSIX entrypoint
         run: shellcheck -s sh config/php/docker-entrypoint.sh
+
+  dashboard:
+    name: Dashboard checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint PHP
+        run: for file in dashboard/*.php; do php -l "$file"; done
+      - name: Run collector self-check
+        run: php dashboard/collectors.php
+      - name: Check JavaScript
+        run: node --check dashboard/assets/dashboard.js
 
   build-php:
     name: Build PHP ${{ matrix.php }}

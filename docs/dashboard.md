@@ -11,17 +11,26 @@ verification steps.
 - Serve a default page at `http://localhost` (or `http://localhost:${HTTP_PORT}`).
 - Show stack data without reading `.env` or displaying credentials.
 - Keep every published port on `127.0.0.1`.
-- Keep every generated site vhost working while the dashboard handles unmatched hosts.
+- Keep every generated site vhost working while the dashboard serves only
+  `localhost` and `127.0.0.1`; other unmatched hosts are rejected.
 - Use plain PHP, HTML, CSS, and vanilla JavaScript. No package manager, build
   step, CDN, or external asset.
 - Do not mount the Docker socket into nginx or any PHP container.
 
 ## Nginx behavior
 
-Before the dashboard, `config/nginx/templates/00-common.conf.tpl` rendered
-`config/nginx/conf.d/00-common.conf` with:
+`config/nginx/templates/00-common.conf.tpl` renders
+`config/nginx/conf.d/00-common.conf` with two server blocks:
 
 ```nginx
+# Dashboard for localhost only
+server {
+    listen 80;
+    server_name localhost 127.0.0.1;
+    # ...
+}
+
+# Reject every other unmatched host
 server {
     listen 80 default_server;
     server_name _;
@@ -33,19 +42,12 @@ Generated site vhosts use `listen 80;` with an explicit `server_name`. Nginx
 therefore sends a request to a matching site vhost when the `Host` header
 matches. Per-site vhosts keep priority for their own domains.
 
-The dashboard replaces the old `404` fallback as the default server:
+The dashboard answers only requests whose `Host` header is `localhost` or
+`127.0.0.1`. The `default_server` block rejects every other host that does not
+match a site vhost with a `404`.
 
-```nginx
-server {
-    listen 80 default_server;
-    server_name localhost _;
-    # ...
-}
-```
-
-Unmatched hosts now receive the dashboard. Add the block to
-`config/nginx/templates/00-common.conf.tpl`; the existing render step writes
-`config/nginx/conf.d/00-common.conf`. Do not edit generated files directly.
+Add both blocks to `config/nginx/templates/00-common.conf.tpl`; the existing
+render step writes `config/nginx/conf.d/00-common.conf`.
 
 ## Serving the page
 
@@ -246,7 +248,8 @@ credentials.
 
 ## Implementation plan
 
-1. Serve the dashboard as the nginx default server. Done.
+1. Serve the dashboard for `localhost` and `127.0.0.1`, rejecting other
+   unmatched hosts. Done.
 2. Add `dashboard/index.php` as the page shell. Done.
 3. Add allowlisted PHP collectors and `dashboard/dashboard.php`. Done.
 4. Mount the dashboard and generated nginx configs read-only in the dedicated
@@ -258,8 +261,9 @@ credentials.
    copy actions, and display-only start commands. Done.
 9. Add a real dashboard screenshot using demo data. Done.
 
-Edit nginx templates only; never commit generated `conf.d` output. Keep
-generated site vhosts matching their own domains before the default server.
+Edit nginx templates, then regenerate `config/nginx/conf.d/00-common.conf`.
+Do not commit generated per-site vhosts. Keep generated site vhosts matching
+their own domains ahead of the reject server.
 
 ## Verification
 
@@ -268,8 +272,9 @@ generated site vhosts matching their own domains before the default server.
   Compose validation.
 - `docker compose exec nginx nginx -t`
 - `curl -fsS http://localhost/` returns the dashboard HTML.
+- `curl -fsS http://127.0.0.1/` returns the dashboard HTML.
 - `curl -fsS http://localhost/dashboard.php` returns valid JSON.
-- `curl -fsS -H 'Host: unknown.test' http://127.0.0.1/` returns the dashboard.
+- `curl -fsS -H 'Host: unknown.test' http://127.0.0.1/` returns `404`.
 - An existing generated vhost, for example `http://custom.test/`, still works.
 - A stopped core service shows `down`; a stopped optional service shows
   `not enabled`.

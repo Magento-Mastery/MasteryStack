@@ -53,6 +53,6 @@ dc() { (cd "$ROOT_DIR" && docker compose -p "$PROJECT_NAME" --env-file "$TEST_EN
 
 cleanup() {
   log "Cleanup..."
-  dc down -v --remove-orphans >/dev/null 2>&1 || true
+  dc --profile '*' down -v --remove-orphans >/dev/null 2>&1 || true
   rm -f "$TEST_ENV_FILE"
 }
